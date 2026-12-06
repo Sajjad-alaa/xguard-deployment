@@ -9,6 +9,14 @@ compose project is called `xguard`, so its volumes are `xguard_db`, `xguard_edge
 - Linux with Docker Engine 24+ and the compose plugin (`docker compose`), or Podman 4.9+ with a
   compose provider.
 - The WireGuard kernel module on the host (Linux 5.6+ has it built in).
+- The nftables modules the gateway uses, loaded on the host: a container cannot load kernel
+  modules, and without `nft_masq` masquerading fails with "Could not process rule: No such file
+  or directory".
+
+  ```bash
+  modprobe -a nft_masq nft_nat nft_ct nft_reject_inet
+  printf '%s\n' nft_masq nft_nat nft_ct nft_reject_inet > /etc/modules-load.d/xguard.conf
+  ```
 - Open ports: 8000/tcp (Core UI, or only to your reverse proxy), 8080/tcp and 443/tcp (Edge),
   80/tcp (only while Edge gets a Let's Encrypt certificate), 51820/udp (WireGuard).
 

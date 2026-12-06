@@ -64,7 +64,7 @@ The gateway keeps its firewall in its own table per WireGuard interface (`xguard
 instead of one shared table, so several gateways on one host no longer overwrite each other. A
 legacy shared table is removed only when every interface it filters belongs to this gateway.
 The container needs only `NET_ADMIN`; the old charts' `privileged: true` and `SYS_MODULE` are
-gone.
+gone, so the host must have `nft_masq`, `nft_nat`, `nft_ct` and `nft_reject_inet` loaded.
 
 ## Android key attestation
 

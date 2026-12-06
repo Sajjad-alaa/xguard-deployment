@@ -153,6 +153,8 @@ services:
       HEALTH_PORT: 55003
     # The gateway manages the WireGuard interface, routes and its own nftables table
     # (one table per interface). It runs as root in the container with NET_ADMIN only.
+    # The host must have the nftables modules loaded (a container cannot load them):
+    #   modprobe -a nft_masq nft_nat nft_ct nft_reject_inet
     cap_add:
       - NET_ADMIN
     sysctls:

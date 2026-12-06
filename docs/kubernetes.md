@@ -68,7 +68,8 @@ The setup code for the first admin is printed in Core's log
   makes its certificate volume writable.
 - **Gateway** runs as root in the container with only `NET_ADMIN` added (no longer
   `privileged` or `SYS_MODULE`). The node needs the WireGuard kernel module (Linux 5.6+), or set
-  `userspace: "true"`. IPv4 forwarding is inherited from the node; IPv6 forwarding needs the
+  `userspace: "true"`, and the nftables modules `nft_masq`, `nft_nat`, `nft_ct` and
+  `nft_reject_inet` loaded (a container cannot load them). IPv4 forwarding is inherited from the node; IPv6 forwarding needs the
   unsafe sysctl `net.ipv6.conf.all.forwarding` allowed on the kubelet. Its probes check the gRPC
   port, because `/health` (enable with `healthCheck.enabled`) answers 503 until Core is connected.
 
