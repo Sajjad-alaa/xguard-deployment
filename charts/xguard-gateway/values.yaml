@@ -6,8 +6,18 @@ enabled: false
 userspace: "false"
 # Defines how often (in seconds) should interface statistics be sent to XGuard server
 statsPeriod: 30
-# rust log level, default is debug
-logLevel: "debug"
+# Gateway log level (XGUARD_LOG_LEVEL)
+logLevel: "info"
+# Masquerade VPN traffic leaving the pod (XGUARD_MASQUERADE), so the protected networks need no
+# route back to the VPN subnet.
+masquerade: false
+# Adoption token (XGUARD_GATEWAY_ADOPTION_TOKEN): Core must present it to adopt this gateway.
+# existingSecret is rendered with tpl, so it may contain "{{ .Release.Name }}". Empty: the
+# gateway generates a token at first start and prints it once to its log
+# ("Gateway adoption token: ...").
+adoptionToken:
+  existingSecret: ""
+  key: gateway
 # xguard-gateway full name override
 fullnameOverride: ""
 # xguard-gateway name override
@@ -37,20 +47,26 @@ resources: {}
 persistence:
   size: "32Mi"
   storageClassName: ""
-# xguard-gateway pod security context
-podSecurityContext: {}
-# xguard-gateway container security context
-# elevated priveleges are required for managing network interfaces
+# xguard-gateway pod security context. The gateway runs as root inside the container: it creates
+# the WireGuard interface, routes and its nftables table. IPv4 forwarding is inherited from the
+# node (Kubernetes nodes forward); IPv6 forwarding needs the unsafe sysctl
+# net.ipv6.conf.all.forwarding allowed on the kubelet.
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+# xguard-gateway container security context. NET_ADMIN is the only extra capability needed;
+# the node must have the WireGuard kernel module (Linux 5.6+), or set userspace: "true".
 securityContext:
-  allowPrivilegeEscalation: true
-  privileged: true
+  allowPrivilegeEscalation: false
+  privileged: false
   capabilities:
     add:
       - NET_ADMIN
-      - SYS_MODULE
 # xguard-gateway pod additional ENV from configmap
 additionalEnvFromConfigMap: ""
-# xguard-gateway health check configuration
+# Optional health endpoint (HEALTH_PORT): GET /health answers 200 while the gateway is connected
+# to Core and 503 otherwise, for monitoring. The pod probes below only check that the gRPC port
+# is open, since the gateway is not connected to Core before adoption.
 healthCheck:
   enabled: false
   port: 35053
@@ -72,10 +88,14 @@ service:
     labels: {}
     port: 50066
     type: ClusterIP
+  # WireGuard. Clients need to reach it from outside the cluster, so use LoadBalancer or
+  # NodePort. targetPort is the location's port set in Core (51820 for the location created by
+  # the automatic adoption).
   wireguard:
     annotations: {}
     labels: {}
-    port: 32140
+    port: 51820
+    targetPort: 51820
     type: ClusterIP
 # xguard-gateway serviceaccount configuration
 serviceAccount:

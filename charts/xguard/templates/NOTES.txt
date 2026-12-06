@@ -1,20 +1,36 @@
-1. Get the application URL by running these commands:
-{{- if .Values.ingress.enabled }}
-{{- range $host := .Values.ingress.hosts }}
-  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host }}/
+XGuard Core {{ .Values.image.tag | default .Chart.AppVersion }} is being installed as {{ include "xguard.fullname" . }}.
+
+1. Web UI:
+{{- if .Values.ingress.web.enabled }}
+  http{{ if .Values.ingress.web.tls }}s{{ end }}://{{ .Values.ingress.web.host }}/
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "xguard.fullname" . }} 8000:{{ .Values.service.web.port }}
+  then open http://127.0.0.1:8000
 {{- end }}
-{{- else if contains "NodePort" .Values.service.web.type }}
-  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "xguard.fullname" . }})
-  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
-  echo http://$NODE_IP:$NODE_PORT
-{{- else if contains "LoadBalancer" .Values.service.web.type }}
-     NOTE: It may take a few minutes for the LoadBalancer IP to be available.
-           You can watch the status of by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "xguard.fullname" . }}'
-  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "xguard.fullname" . }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
-  echo http://$SERVICE_IP:{{ .Values.service.web.port }}
-{{- else if contains "ClusterIP" .Values.service.web.type }}
-  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "xguard.name" . }},app.kubernetes.io/instance={{ .Release.Name }}" -o jsonpath="{.items[0].metadata.name}")
-  export CONTAINER_PORT=$(kubectl get pod --namespace {{ .Release.Namespace }} $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
-  echo "Visit http://127.0.0.1:8080 to use your application"
-  kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8080:$CONTAINER_PORT
+
+2. Setup code for the first admin:
+{{- if .Values.setupToken.existingSecret }}
+  stored in Secret {{ .Values.setupToken.existingSecret }} (key {{ .Values.setupToken.key }}).
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} logs deploy/{{ include "xguard.fullname" . }} | grep "Initial setup code"
+{{- end }}
+
+3. Edge and Gateway adoption:
+{{- if include "xguard.autoAdopt" . }}
+  Core adopts {{ include "xguard.adoptEdgeEndpoint" . }} and
+  {{ include "xguard.adoptGatewayEndpoint" . }} at its first start with the tokens in Secret
+  {{ include "xguard.adoptionSecretName" . }}. The setup wizard shows the result.
+{{- else if or (index .Values "xguard-proxy" "enabled") (index .Values "xguard-gateway" "enabled") }}
+  Adopt them in the setup wizard. Their adoption tokens are in Secret
+  {{ include "xguard.adoptionSecretName" . }} (keys "edge" and "gateway").
+{{- else }}
+  Edge and Gateway are not part of this release. Each prints its adoption token to its log at
+  first start; enter it in Core's wizard when adopting it.
+{{- end }}
+
+{{- if not .Values.trustedProxies }}
+
+Note: trustedProxies is empty, so Core trusts X-Forwarded-For only from loopback. Behind an
+ingress controller set trustedProxies (and xguard-proxy.trustedProxies) to the controller's
+addresses, or all users share one IP for rate limits and lockouts.
 {{- end }}

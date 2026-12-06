@@ -4,6 +4,35 @@
 proxyUrl: ""
 # this should be a URL based on ingress.web.host
 publicUrl: "http://xguard.local"
+# Core log level (XGUARD_LOG_LEVEL)
+logLevel: "info"
+# Reverse proxies (ingress controller) whose X-Forwarded-For Core believes: comma-separated IPs
+# or CIDRs (XGUARD_TRUSTED_PROXIES). Empty: loopback only, so behind an ingress controller every
+# user would share the controller's address for rate limits and lockouts. Set the controller
+# pods' addresses or the pod CIDR.
+trustedProxies: ""
+# One-time setup code for the first admin (XGUARD_SETUP_TOKEN, 16+ characters), read from a
+# Secret. Empty existingSecret: Core prints a new code to its log at each start of the setup
+# wizard ("Initial setup code: ...").
+setupToken:
+  existingSecret: ""
+  key: setup-token
+# Automatic adoption of the bundled Edge and Gateway (when both sub-charts are enabled) at Core's
+# first start: Core adopts pod 0 of each StatefulSet with the adoption tokens from a Secret with
+# the keys "edge" and "gateway". Empty existingSecret: the chart creates
+# "<release>-xguard-adoption" with random tokens (kept on upgrade and uninstall). The sub-charts
+# read the same Secret (xguard-proxy.adoptionToken / xguard-gateway.adoptionToken).
+autoAdoption:
+  enabled: true
+  existingSecret: ""
+  # How long Core's init container waits for Edge and Gateway to listen, in seconds.
+  waitTimeoutSeconds: 300
+# SHA-256 digests (64 hex characters, comma-separated) of the XGuard Android app's release
+# signing certificates (XGUARD_ANDROID_ATTESTATION_SIGNING_CERT_SHA256). Empty: Android key
+# attestation checks the package name only.
+androidAttestationSigningCertSha256: ""
+# Scheme of Core's own health probes: HTTPS once a Core certificate is configured in Settings.
+probeScheme: HTTP
 # Core runs as a single instance; autoscaling must remain disabled.
 autoscaling:
   enabled: false
@@ -26,10 +55,11 @@ image:
 imagePullSecrets: []
 # XGuard-core ingress configuration
 ingress:
+  # Core's gRPC port only serves the optional YubiKey provisioning worker.
   grpc:
     annotations: {}
     className: ""
-    enabled: true
+    enabled: false
     host: xguard-grpc.local
     labels: {}
     tls: false
@@ -40,22 +70,35 @@ ingress:
     host: xguard.local
     labels: {}
     tls: false
-# xguard-core existing JWT secret
+# Only for migrating a Defguard 1.x installation: a Secret with the old "secret-key" (64+
+# characters, XGUARD_SECRET_KEY). New installations generate their keys in the database.
 existingJwtSecret: ""
 # xguard-core pod affinity configuration
 affinity: {}
 # xguard-core node selector cnfiguration
 nodeSelector: {}
-# xguard-core existing OpenID secret
+# Only for migrating a Defguard 1.x installation: a Secret with the old OpenID signing key
+# ("openid-key", PEM). New installations generate the key in the database.
 existingOpenIdSecret: ""
 # xguard-core pod annotation
 podAnnotations: {}
 # xguard-core pod labels
 podLabels: {}
-# xguard-core pod security context
-podSecurityContext: {}
+# xguard-core pod security context (the image runs as UID/GID 10001)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
 # xguard-core container security context
-securityContext: {}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
 # Keep Core at one replica; other values are rejected.
 replicaCount: 1
 # xguard-core pod resource configuration
@@ -72,6 +115,8 @@ service:
     annotations: {}
     labels: {}
     port: 80
+    # Port Core listens on in the pod (XGUARD_HTTP_PORT); unprivileged, since Core runs as UID 10001.
+    targetPort: 8000
     type: ClusterIP
 # xguard-core serviceaccount configuration
 serviceAccount:
@@ -106,6 +151,14 @@ xguard-proxy:
   enabled: false
   # this should be a URL based on xguard-proxy.ingress.web.host
   publicUrl: "http://enrollment.local"
+  # Adoption token Secret (see autoAdoption above). Rendered with tpl.
+  adoptionToken:
+    existingSecret: "{{ .Release.Name }}-xguard-adoption"
+    key: edge
+  # Ingress controller addresses or pod CIDR whose X-Forwarded-For Edge believes.
+  trustedProxies: ""
+  clientIpHeader: "x-forwarded-for"
+  logLevel: "info"
   # xguard-proxy full name override
   fullnameOverride: ""
   # xguard-proxy name override
@@ -119,10 +172,12 @@ xguard-proxy:
   imagePullSecrets: []
   # xguard-proxy ingress configuration
   ingress:
+    # Edge's gRPC port is only for Core. Core in this release reaches it inside the cluster, so
+    # it is not exposed; the adoption handshake on it is not encrypted yet.
     grpc:
       annotations: {}
       className: ""
-      enabled: true
+      enabled: false
       host: enrollment-grpc.local
       labels: {}
       tls: false
@@ -143,14 +198,32 @@ xguard-proxy:
   podAnnotations: {}
   # xguard-proxy pod labels
   podLabels: {}
-  # xguard-proxy pod security context
-  podSecurityContext: {}
+  # xguard-proxy pod security context (UID/GID 10001; the sysctl lets it bind 80 and 443)
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+    sysctls:
+      - name: net.ipv4.ip_unprivileged_port_start
+        value: "0"
   # xguard-proxy container security context
-  securityContext: {}
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
   # xguard-proxy container replica count
   replicaCount: 1
   # xguard-proxy pod resource configuration
   resources: {}
+  # xguard-proxy persistent storage (certificates, adoption token)
+  persistence:
+    size: "32Mi"
+    storageClassName: ""
   # xguard-proxy service configuration
   service:
     grpc:
@@ -180,8 +253,14 @@ xguard-gateway:
   userspace: "false"
   # Defines how often (in seconds) should interface statistics be sent to XGuard server
   statsPeriod: 30
-  # rust log level, default is debug
-  logLevel: "debug"
+  # Gateway log level
+  logLevel: "info"
+  # Masquerade VPN traffic leaving the pod (XGUARD_MASQUERADE)
+  masquerade: false
+  # Adoption token Secret (see autoAdoption above). Rendered with tpl.
+  adoptionToken:
+    existingSecret: "{{ .Release.Name }}-xguard-adoption"
+    key: gateway
   # xguard-gateway full name override
   fullnameOverride: ""
   # xguard-gateway name override
@@ -207,19 +286,20 @@ xguard-gateway:
   replicaCount: 1
   # xguard-gateway pod resources
   resources: {}
-  # xguard-gateway pod security context
-  podSecurityContext: {}
-  # xguard-gateway container security context
+  # xguard-gateway pod security context (root in the container; IPv4 forwarding comes from the node)
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  # xguard-gateway container security context: NET_ADMIN only, not privileged
   securityContext:
-    allowPrivilegeEscalation: true
-    privileged: true
+    allowPrivilegeEscalation: false
+    privileged: false
     capabilities:
       add:
         - NET_ADMIN
-        - SYS_MODULE
   # xguard-gateway pod additional ENV from configmap
   additionalEnvFromConfigMap: ""
-  # xguard-gateway health check configuration
+  # Optional health endpoint for monitoring (200 while connected to Core); the probes check the gRPC port.
   healthCheck:
     enabled: false
     port: 35053
@@ -241,10 +321,12 @@ xguard-gateway:
       labels: {}
       port: 50066
       type: ClusterIP
+    # WireGuard: use LoadBalancer or NodePort; targetPort is the location's port in Core
     wireguard:
       annotations: {}
       labels: {}
-      port: 32140
+      port: 51820
+      targetPort: 51820
       type: ClusterIP
   # xguard-gateway serviceaccount configuration
   serviceAccount:

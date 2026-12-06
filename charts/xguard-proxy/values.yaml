@@ -2,8 +2,24 @@
 # yaml-language-server: $schema=values.schema.json
 # xguard-proxy is turned off by default. enable to allow use of the enrollment interface
 enabled: false
-# this should be a URL based on xguard-proxy.ingress.web.host
+# Public URL of the enrollment portal (based on ingress.web.host). The xguard chart passes it to
+# Core as XGUARD_ENROLLMENT_URL.
 publicUrl: "http://enrollment.local"
+# Adoption token (XGUARD_PROXY_ADOPTION_TOKEN): Core must present it to adopt this Edge.
+# existingSecret is rendered with tpl, so it may contain "{{ .Release.Name }}". Empty: Edge
+# generates a token at first start and prints it once to its log ("Edge adoption token: ...").
+adoptionToken:
+  existingSecret: ""
+  key: edge
+# Reverse proxies (ingress controller, load balancer) whose forwarding header Edge believes:
+# comma-separated IPs or CIDRs (XGUARD_PROXY_TRUSTED_PROXIES). Empty: loopback only, so behind
+# an ingress controller every client would share the controller's address. Set the controller
+# pods' addresses or the pod CIDR.
+trustedProxies: ""
+# Header the trusted proxy puts the client address in: x-forwarded-for, x-real-ip or forwarded.
+clientIpHeader: "x-forwarded-for"
+# Edge log level (XGUARD_PROXY_LOG_LEVEL)
+logLevel: "info"
 # xguard-proxy full name override
 fullnameOverride: ""
 # xguard-proxy name override
@@ -41,10 +57,26 @@ tolerations: []
 podAnnotations: {}
 # xguard-proxy pod labels
 podLabels: {}
-# xguard-proxy pod security context
-podSecurityContext: {}
+# xguard-proxy pod security context. The image runs as UID/GID 10001; fsGroup makes the
+# certificate volume writable. The sysctl lets the unprivileged process bind ports 80 (ACME)
+# and 443 (HTTPS with its own certificate); it is a "safe" sysctl (Kubernetes 1.22+).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+  sysctls:
+    - name: net.ipv4.ip_unprivileged_port_start
+      value: "0"
 # xguard-proxy container security context
-securityContext: {}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
 # xguard-proxy container replica count
 replicaCount: 1
 # xguard-proxy pod resource configuration

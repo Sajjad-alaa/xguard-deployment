@@ -62,17 +62,38 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
-Define OpenID secret name
+Secret with the Edge and Gateway adoption tokens. The sub-chart defaults use the same name
+("<release>-xguard-adoption"), so keep the two in sync when changing it.
 */}}
-{{- define "xguard.openidSecretName" -}}
-{{- $name := "openid-key" }}
-{{- $name }}
+{{- define "xguard.adoptionSecretName" -}}
+{{- .Values.autoAdoption.existingSecret | default (printf "%s-xguard-adoption" .Release.Name) }}
 {{- end }}
 
 {{/*
-Define JWT secret name
+Full names of the bundled sub-charts, computed with their own helpers.
 */}}
-{{- define "xguard.jwtSecretName" -}}
-{{- $name := "jwt-secrets" }}
-{{- $name }}
+{{- define "xguard.proxyFullname" -}}
+{{- include "xguard-proxy.fullname" (dict "Values" (index .Values "xguard-proxy") "Chart" (dict "Name" "xguard-proxy") "Release" .Release) }}
+{{- end }}
+{{- define "xguard.gatewayFullname" -}}
+{{- include "xguard-gateway.fullname" (dict "Values" (index .Values "xguard-gateway") "Chart" (dict "Name" "xguard-gateway") "Release" .Release) }}
+{{- end }}
+
+{{/*
+Whether Core adopts the bundled Edge and Gateway at its first start.
+*/}}
+{{- define "xguard.autoAdopt" -}}
+{{- if and .Values.autoAdoption.enabled (index .Values "xguard-proxy" "enabled") (index .Values "xguard-gateway" "enabled") }}true{{ end }}
+{{- end }}
+
+{{/*
+gRPC endpoints of pod 0 of the bundled Edge and Gateway StatefulSets (headless services).
+*/}}
+{{- define "xguard.adoptEdgeEndpoint" -}}
+{{- $name := include "xguard.proxyFullname" . }}
+{{- printf "%s-0.%s-grpc-headless.%s.svc:%v" $name $name .Release.Namespace ((index .Values "xguard-proxy").service.grpc.port | default 50051) }}
+{{- end }}
+{{- define "xguard.adoptGatewayEndpoint" -}}
+{{- $name := include "xguard.gatewayFullname" . }}
+{{- printf "%s-0.%s-grpc-headless.%s.svc:%v" $name $name .Release.Namespace ((index .Values "xguard-gateway").service.grpc.port | default 50066) }}
 {{- end }}

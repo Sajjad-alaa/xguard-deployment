@@ -2,13 +2,6 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "properties": {
-    "enabled": {
-      "default": false,
-      "description": "xguard-gateway is turned off by default. enable to deploy the gateway",
-      "required": [],
-      "title": "enabled",
-      "type": "boolean"
-    },
     "additionalEnvFromConfigMap": {
       "default": "",
       "description": "xguard-gateway pod additional ENV from configmap",
@@ -16,12 +9,43 @@
       "title": "additionalEnvFromConfigMap",
       "type": "string"
     },
-    "affinity": {
+    "adoptionToken": {
       "additionalProperties": false,
+      "description": "Adoption token (XGUARD_GATEWAY_ADOPTION_TOKEN): Core must present it to adopt this gateway.\nexistingSecret is rendered with tpl, so it may contain \"{{ .Release.Name }}\". Empty: the\ngateway generates a token at first start and prints it once to its log\n(\"Gateway adoption token: ...\").",
+      "properties": {
+        "existingSecret": {
+          "default": "",
+          "required": [],
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "default": "gateway",
+          "required": [],
+          "title": "key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "existingSecret",
+        "key"
+      ],
+      "title": "adoptionToken",
+      "type": "object"
+    },
+    "affinity": {
+      "additionalProperties": true,
       "description": "xguard-gateway pod affinity configuration",
       "required": [],
       "title": "affinity",
       "type": "object"
+    },
+    "enabled": {
+      "default": false,
+      "description": "xguard-gateway is turned off by default. enable to deploy the gateway",
+      "required": [],
+      "title": "enabled",
+      "type": "boolean"
     },
     "fullnameOverride": {
       "default": "",
@@ -39,7 +63,7 @@
     },
     "healthCheck": {
       "additionalProperties": false,
-      "description": "xguard-gateway health check configuration",
+      "description": "Optional health endpoint (HEALTH_PORT): GET /health answers 200 while the gateway is connected\nto Core and 503 otherwise, for monitoring. The pod probes below only check that the gRPC port\nis open, since the gateway is not connected to Core before adoption.",
       "properties": {
         "enabled": {
           "default": false,
@@ -178,11 +202,18 @@
       "type": "array"
     },
     "logLevel": {
-      "default": "debug",
-      "description": "rust log level, default is debug",
+      "default": "info",
+      "description": "Gateway log level (XGUARD_LOG_LEVEL)",
       "required": [],
       "title": "logLevel",
       "type": "string"
+    },
+    "masquerade": {
+      "default": false,
+      "description": "Masquerade VPN traffic leaving the pod (XGUARD_MASQUERADE), so the protected networks need no\nroute back to the VPN subnet.",
+      "required": [],
+      "title": "masquerade",
+      "type": "boolean"
     },
     "nameOverride": {
       "default": "",
@@ -192,7 +223,7 @@
       "type": "string"
     },
     "nodeSelector": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-gateway node selector configuration",
       "required": [],
       "title": "nodeSelector",
@@ -204,11 +235,13 @@
       "properties": {
         "size": {
           "default": "32Mi",
+          "required": [],
           "title": "size",
           "type": "string"
         },
         "storageClassName": {
           "default": "",
+          "required": [],
           "title": "storageClassName",
           "type": "string"
         }
@@ -221,23 +254,43 @@
       "type": "object"
     },
     "podAnnotations": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-gateway pod annotations",
       "required": [],
       "title": "podAnnotations",
       "type": "object"
     },
     "podLabels": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-gateway pod labels",
       "required": [],
       "title": "podLabels",
       "type": "object"
     },
     "podSecurityContext": {
-      "additionalProperties": false,
-      "description": "xguard-gateway pod security context",
-      "required": [],
+      "additionalProperties": true,
+      "description": "xguard-gateway pod security context. The gateway runs as root inside the container: it creates\nthe WireGuard interface, routes and its nftables table. IPv4 forwarding is inherited from the\nnode (Kubernetes nodes forward); IPv6 forwarding needs the unsafe sysctl\nnet.ipv6.conf.all.forwarding allowed on the kubelet.",
+      "properties": {
+        "seccompProfile": {
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "default": "RuntimeDefault",
+              "required": [],
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "seccompProfile",
+          "type": "object"
+        }
+      },
+      "required": [
+        "seccompProfile"
+      ],
       "title": "podSecurityContext",
       "type": "object"
     },
@@ -249,38 +302,28 @@
       "type": "integer"
     },
     "resources": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-gateway pod resources",
       "required": [],
       "title": "resources",
       "type": "object"
     },
     "securityContext": {
-      "additionalProperties": false,
-      "description": "xguard-gateway container security context\nelevated priveleges are required for managing network interfaces",
+      "additionalProperties": true,
+      "description": "xguard-gateway container security context. NET_ADMIN is the only extra capability needed;\nthe node must have the WireGuard kernel module (Linux 5.6+), or set userspace: \"true\".",
       "properties": {
         "allowPrivilegeEscalation": {
-          "default": true,
+          "default": false,
           "required": [],
           "title": "allowPrivilegeEscalation",
           "type": "boolean"
         },
         "capabilities": {
-          "additionalProperties": false,
+          "additionalProperties": true,
           "properties": {
             "add": {
               "items": {
-                "anyOf": [
-                  {
-                    "required": [],
-                    "type": "string"
-                  },
-                  {
-                    "required": [],
-                    "type": "string"
-                  }
-                ],
-                "required": []
+                "type": "string"
               },
               "required": [],
               "title": "add",
@@ -294,7 +337,7 @@
           "type": "object"
         },
         "privileged": {
-          "default": true,
+          "default": false,
           "required": [],
           "title": "privileged",
           "type": "boolean"
@@ -316,7 +359,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "properties": {
                 "traefik.ingress.kubernetes.io/service.serversscheme": {
                   "default": "h2c",
@@ -332,7 +375,7 @@
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -361,23 +404,30 @@
         },
         "wireguard": {
           "additionalProperties": false,
+          "description": "WireGuard. Clients need to reach it from outside the cluster, so use LoadBalancer or\nNodePort. targetPort is the location's port set in Core (51820 for the location created by\nthe automatic adoption).",
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
             },
             "port": {
-              "default": 32140,
+              "default": 51820,
               "required": [],
               "title": "port",
+              "type": "integer"
+            },
+            "targetPort": {
+              "default": 51820,
+              "required": [],
+              "title": "targetPort",
               "type": "integer"
             },
             "type": {
@@ -391,6 +441,7 @@
             "annotations",
             "labels",
             "port",
+            "targetPort",
             "type"
           ],
           "title": "wireguard",
@@ -398,6 +449,7 @@
         }
       },
       "required": [
+        "grpc",
         "wireguard"
       ],
       "title": "service",
@@ -408,7 +460,7 @@
       "description": "xguard-gateway serviceaccount configuration",
       "properties": {
         "annotations": {
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": [],
           "title": "annotations",
           "type": "object"
@@ -445,16 +497,19 @@
     },
     "userspace": {
       "default": "false",
-      "description": "yaml-language-server: $schema=values.schema.json\nUse userspace WireGuard implementation, useful on systems without native wireguard support. Set to true/false",
+      "description": "Use userspace WireGuard implementation, useful on systems without native WireGuard support. Set to true/false",
       "required": [],
       "title": "userspace",
       "type": "string"
     }
   },
   "required": [
+    "enabled",
     "userspace",
     "statsPeriod",
     "logLevel",
+    "masquerade",
+    "adoptionToken",
     "fullnameOverride",
     "nameOverride",
     "image",
@@ -464,9 +519,9 @@
     "tolerations",
     "podAnnotations",
     "podLabels",
-    "persistence",
     "replicaCount",
     "resources",
+    "persistence",
     "podSecurityContext",
     "securityContext",
     "additionalEnvFromConfigMap",

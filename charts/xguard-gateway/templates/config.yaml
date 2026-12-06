@@ -9,3 +9,4 @@ data:
   XGUARD_LOG_LEVEL: {{ .Values.logLevel | quote }}
   XGUARD_STATS_PERIOD: {{ .Values.statsPeriod | quote }}
   XGUARD_USERSPACE: {{ .Values.userspace | quote }}
+  XGUARD_MASQUERADE: {{ .Values.masquerade | quote }}

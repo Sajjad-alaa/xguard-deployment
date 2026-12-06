@@ -14,10 +14,16 @@ data:
   XGUARD_DB_NAME: {{ .Values.postgresql.auth.database }}
   XGUARD_DB_USER: {{ .Values.postgresql.auth.username }}
   XGUARD_GRPC_PORT: {{ .Values.service.grpc.port | quote }}
-  XGUARD_HTTP_PORT: {{ .Values.service.web.port | quote }}
+  XGUARD_HTTP_PORT: {{ .Values.service.web.targetPort | default 8000 | quote }}
   XGUARD_ENROLLMENT_URL: {{ index .Values "xguard-proxy" "publicUrl" }}
   {{- if .Values.proxyUrl }}
   XGUARD_PROXY_URL: {{ .Values.proxyUrl }}
   {{- end }}
   XGUARD_URL: {{ .Values.publicUrl }}
-  XGUARD_WEBAUTHN_RP_ID: {{ .Values.ingress.web.host }}
+  XGUARD_LOG_LEVEL: {{ .Values.logLevel | quote }}
+  {{- with .Values.trustedProxies }}
+  XGUARD_TRUSTED_PROXIES: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.androidAttestationSigningCertSha256 }}
+  XGUARD_ANDROID_ATTESTATION_SIGNING_CERT_SHA256: {{ . | quote }}
+  {{- end }}

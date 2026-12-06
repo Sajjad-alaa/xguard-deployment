@@ -33,6 +33,36 @@ spec:
       serviceAccountName: {{ include "xguard.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if include "xguard.autoAdopt" . }}
+      initContainers:
+        # Core tries the automatic adoption once at its first start, so wait until Edge and
+        # Gateway listen on their gRPC ports.
+        - name: wait-for-components
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - bash
+            - -c
+            - |
+              deadline=$((SECONDS + {{ int .Values.autoAdoption.waitTimeoutSeconds }}))
+              for target in "$EDGE" "$GATEWAY"; do
+                until (exec 3<>"/dev/tcp/${target%:*}/${target##*:}") 2>/dev/null; do
+                  if (( SECONDS >= deadline )); then
+                    echo "$target is not reachable; starting Core anyway" >&2
+                    exit 0
+                  fi
+                  sleep 3
+                done
+                echo "$target is listening"
+              done
+          env:
+            - name: EDGE
+              value: {{ include "xguard.adoptEdgeEndpoint" . | quote }}
+            - name: GATEWAY
+              value: {{ include "xguard.adoptGatewayEndpoint" . | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           env:
@@ -41,28 +71,40 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.postgresql.auth.existingSecret }}
                   key: {{ .Values.postgresql.auth.existingSecretPasswordKey | default "password" }}
-            - name: XGUARD_AUTH_SECRET
+            {{- with .Values.setupToken.existingSecret }}
+            - name: XGUARD_SETUP_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.existingJwtSecret | default (include "xguard.jwtSecretName" .) }}
-                  key: auth
-            - name: XGUARD_GATEWAY_SECRET
+                  name: {{ . }}
+                  key: {{ $.Values.setupToken.key }}
+            {{- end }}
+            {{- if include "xguard.autoAdopt" . }}
+            - name: XGUARD_ADOPT_EDGE
+              value: {{ include "xguard.adoptEdgeEndpoint" . | quote }}
+            - name: XGUARD_ADOPT_EDGE_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.existingJwtSecret | default (include "xguard.jwtSecretName" .) }}
+                  name: {{ include "xguard.adoptionSecretName" . }}
+                  key: edge
+            - name: XGUARD_ADOPT_GATEWAY
+              value: {{ include "xguard.adoptGatewayEndpoint" . | quote }}
+            - name: XGUARD_ADOPT_GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "xguard.adoptionSecretName" . }}
                   key: gateway
-            - name: XGUARD_YUBIBRIDGE_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.existingJwtSecret | default (include "xguard.jwtSecretName" .) }}
-                  key: yubi-bridge
+            {{- end }}
+            {{- with .Values.existingJwtSecret }}
             - name: XGUARD_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.existingJwtSecret | default (include "xguard.jwtSecretName" .) }}
+                  name: {{ . }}
                   key: secret-key
+            {{- end }}
+            {{- if .Values.existingOpenIdSecret }}
             - name: XGUARD_OPENID_KEY
               value: "/etc/xguard-openid-key.pem"
+            {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "xguard.fullname" . }}-config
@@ -76,26 +118,40 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.web.port }}
+              containerPort: {{ .Values.service.web.targetPort | default 8000 }}
               protocol: TCP
             - name: grpc
               containerPort: {{ .Values.service.grpc.port }}
               protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+              scheme: {{ .Values.probeScheme }}
+            # Database migrations run before Core listens.
+            periodSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              scheme: {{ .Values.probeScheme }}
           readinessProbe:
             httpGet:
               path: /api/v1/health
               port: http
+              scheme: {{ .Values.probeScheme }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.existingOpenIdSecret }}
             - name: openid-key
               mountPath: "/etc/xguard-openid-key.pem"
               readOnly: true
               subPath: openid-key
+            {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -109,7 +165,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.existingOpenIdSecret }}
         - name: openid-key
           secret:
-            secretName: {{ .Values.existingOpenIdSecret | default (include "xguard.openidSecretName" .) }}
+            secretName: {{ . }}
             optional: false
+        {{- end }}
