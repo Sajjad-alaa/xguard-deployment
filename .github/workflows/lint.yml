@@ -1,0 +1,79 @@
+# Checks the compose files, the setup script and the Helm charts on GitHub-hosted runners.
+name: Lint
+
+on:
+  push:
+    branches:
+      - "xguard/**"
+      - "main"
+    paths-ignore:
+      - "**.md"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Compose files and setup.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate docker-compose2.0
+        working-directory: docker-compose2.0
+        run: |
+          set -euo pipefail
+          # Required variables must be enforced: without .env the main file must fail.
+          if docker compose -f docker-compose.yaml config -q 2>/dev/null; then
+            echo "::error::docker-compose.yaml accepted a missing XGUARD_DB_PASSWORD"
+            exit 1
+          fi
+          sed -e 's/^XGUARD_DB_PASSWORD=$/XGUARD_DB_PASSWORD=ci/' \
+              -e 's/^XGUARD_EDGE_ADOPTION_TOKEN=$/XGUARD_EDGE_ADOPTION_TOKEN=ci-edge/' \
+              -e 's/^XGUARD_GATEWAY_ADOPTION_TOKEN=$/XGUARD_GATEWAY_ADOPTION_TOKEN=ci-gateway/' \
+              .env.example > "$RUNNER_TEMP/ci.env"
+          docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.yaml config -q
+          for f in docker-compose.firewall.yaml docker-compose.ha.yaml docker-compose.ldap.yaml; do
+            docker compose -f "$f" config -q
+          done
+
+      - name: Validate segmented compose files
+        run: |
+          set -euo pipefail
+          for d in core edge gateway; do
+            XGUARD_DB_PASSWORD=ci docker compose -f "2.x/docker-compose/segmented/$d/docker-compose.yaml" config -q
+          done
+
+      - name: shellcheck setup.sh
+        run: shellcheck docker-compose2.0/setup.sh
+
+  helm:
+    name: Helm charts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint the stand-alone charts
+        run: helm lint --strict charts/xguard-proxy charts/xguard-gateway
+
+      - name: Build dependencies and lint the xguard chart
+        run: |
+          set -euo pipefail
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm dependency build charts/xguard
+          helm lint charts/xguard \
+            --set xguard-proxy.enabled=true --set xguard-gateway.enabled=true
+          helm template xguard charts/xguard \
+            --set xguard-proxy.enabled=true --set xguard-gateway.enabled=true > /dev/null
