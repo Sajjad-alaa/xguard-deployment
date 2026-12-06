@@ -1,18 +1,46 @@
+# XGuard Edge on its own (internet-facing) host.
+#
+# Edge only accepts adoption from a Core that presents its adoption token. Either set
+# XGUARD_PROXY_ADOPTION_TOKEN in .env (openssl rand -hex 32), or let Edge generate one at first
+# start and read it from the log:
+#   docker compose logs edge | grep "Edge adoption token"
+# Enter it in Core's Edge wizard (Adoption Token field). Until adoption, port 50051 should be
+# reachable only from Core (firewall it), since the adoption handshake is not encrypted yet.
+
 services:
   edge:
     logging:
       driver: journald
       options:
         tag: "xguard-edge"
-    image: ghcr.io/sajjad-alaa/xguard-proxy:2
+    image: ghcr.io/sajjad-alaa/xguard-proxy:${XGUARD_PROXY_TAG:-2}
     restart: unless-stopped
     container_name: "xguard-proxy"
+    environment:
+      XGUARD_PROXY_ADOPTION_TOKEN:
+      # Reverse proxy in front of Edge (load balancer, nginx): its address as Edge sees it.
+      # Default: loopback only. The value replaces the default list.
+      XGUARD_PROXY_TRUSTED_PROXIES: ${XGUARD_PROXY_TRUSTED_PROXIES:-127.0.0.0/8,::1/128}
+    # Edge runs as an unprivileged user and binds 80 (ACME) and 443 (HTTPS).
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     ports:
       # gRPC port for the Core to connect to
       - "50051:50051"
-      # HTTP port for the web UI
+      # HTTP port for the enrollment portal and client API
       - "8080:8080"
-      # HTTPS if you want to use the built-in TLS termination of the Proxy https://docs.xguard.local/tutorials/initial-setup-wizard-setting-up-from-scratch#configure-ssl-for-edge
+      # HTTPS with Edge's own certificate (Let's Encrypt or uploaded in Core)
       # - "443:443"
+      # Let's Encrypt HTTP-01 challenges
+      # - "80:80"
     volumes:
-      - ./.volumes/certs/edge:/etc/xguard/certs
+      - edge-certs:/etc/xguard/certs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:8080/api/v1/health || curl -fsS -o /dev/null --max-time 4 -k https://127.0.0.1:443/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  edge-certs:
