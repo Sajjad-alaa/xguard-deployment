@@ -59,7 +59,7 @@ Tags: `X.Y.Z`, `X.Y`, `X` and `latest` for releases; pre-releases only `X.Y.Z-rc
 are multi-arch (linux/amd64, linux/arm64) and signed with cosign (keyless, GitHub Actions OIDC):
 
 ```bash
-cosign verify ghcr.io/sajjad-alaa/xguard-core:2.2.0 \
+cosign verify ghcr.io/sajjad-alaa/xguard-core:2.2.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/Sajjad-alaa/xguard-core/'
 ```

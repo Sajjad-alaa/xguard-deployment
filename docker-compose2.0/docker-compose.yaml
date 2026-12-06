@@ -10,7 +10,7 @@
 # the matching adoption tokens), so the wizard only asks for the setup code and the first admin.
 #
 # Images: ghcr.io/sajjad-alaa/xguard-{core,proxy,gateway}. Pin exact versions in production
-# (XGUARD_*_TAG=2.2.0) and upgrade all three together.
+# (XGUARD_*_TAG=2.2.1) and upgrade all three together.
 #
 # Lines starting with "#journald " are switched on by setup.sh when journald is available.
 
