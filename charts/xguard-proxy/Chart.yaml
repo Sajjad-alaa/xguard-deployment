@@ -1,8 +1,16 @@
 apiVersion: v2
 name: xguard-proxy
-description: XGuard Edge is a public-facing proxy for XGuard Core.
-icon: https://xguard.local/favicon/favicon-512x512.png
+description: "XGuard Edge: the public enrollment portal and client API in front of XGuard Core."
+
+home: https://github.com/Sajjad-alaa/xguard-core
+sources:
+  - https://github.com/Sajjad-alaa/xguard-deployment
+  - https://github.com/Sajjad-alaa/xguard-core
+  - https://github.com/Sajjad-alaa/xguard-proxy
+  - https://github.com/Sajjad-alaa/xguard-gateway
+annotations:
+  licenses: Apache-2.0
 
 type: application
-version: 2.2.0
-appVersion: 2.2.0
+version: 2.2.1
+appVersion: 2.2.1

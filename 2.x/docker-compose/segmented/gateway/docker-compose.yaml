@@ -1,14 +1,32 @@
+# XGuard Gateway on its own host, in the host network namespace (WireGuard interface and
+# nftables rules on the host).
+#
+# The host needs IP forwarding (sysctl net.ipv4.ip_forward=1, and
+# net.ipv6.conf.all.forwarding=1 for IPv6) and the WireGuard kernel module (Linux 5.6+).
+#
+# Gateway only accepts adoption from a Core that presents its adoption token. Either set
+# XGUARD_GATEWAY_ADOPTION_TOKEN in .env (openssl rand -hex 32), or read the generated one:
+#   docker compose logs gateway | grep "Gateway adoption token"
+# Port 50066 should be reachable only from Core.
+
 services:
   gateway:
     logging:
       driver: journald
       options:
         tag: "xguard-gateway"
-    image: ghcr.io/sajjad-alaa/xguard-gateway:2
+    image: ghcr.io/sajjad-alaa/xguard-gateway:${XGUARD_GATEWAY_TAG:-2}
     restart: unless-stopped
     container_name: "xguard-gateway"
     network_mode: "host"
     cap_add:
       - NET_ADMIN
+    environment:
+      XGUARD_GATEWAY_ADOPTION_TOKEN:
+      # Optional health endpoint: 200 while connected to Core, 503 otherwise.
+      # HEALTH_PORT: 55003
     volumes:
-      - ./.volumes/certs/gateway:/etc/xguard/certs
+      - gateway-certs:/etc/xguard/certs
+
+volumes:
+  gateway-certs:

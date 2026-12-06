@@ -29,6 +29,14 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: {{ .Chart.Name }}
+          {{- with .Values.adoptionToken.existingSecret }}
+          env:
+            - name: XGUARD_PROXY_ADOPTION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ tpl . $ }}
+                  key: {{ $.Values.adoptionToken.key }}
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ include "xguard-proxy.fullname" . }}-config
@@ -60,6 +68,11 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /etc/xguard
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

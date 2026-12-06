@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
+# The colour palette is not fully used, and the SCRIPT_DIR fallback to pwd is intended.
+# shellcheck disable=SC2034,SC2015
 set -euo pipefail
 
 # XGuard setup script
-# Usage: bash <(curl -sSL https://raw.githubusercontent.com/Sajjad-alaa/xguard-deployment/main/docker-compose2.0/setup.sh)
+# Usage: bash <(curl -sSL https://raw.githubusercontent.com/Sajjad-alaa/xguard-deployment/HEAD/docker-compose2.0/setup.sh)
 #
 # Options:
-#   --dev           use development images
-#   --pre-release   use pre-release images
-#   --help          show this help and exit
+#   --tag TAG         image tag for Core, Edge and Gateway (default: 2, the newest 2.x release)
+#   --no-masquerade   disable IP masquerade on the gateway
+#   --help            show this help and exit
+#
+# It writes .env with generated secrets (database password, Edge and Gateway adoption tokens,
+# setup code), starts the stack with docker-compose.yaml and prints the setup code.
 
-COMPOSE_FILE_URL="https://raw.githubusercontent.com/Sajjad-alaa/xguard-deployment/main/docker-compose2.0/docker-compose.setup.yaml"
+COMPOSE_FILE_URL="https://raw.githubusercontent.com/Sajjad-alaa/xguard-deployment/HEAD/docker-compose2.0/docker-compose.yaml"
 COMPOSE_FILE="./docker-compose.yaml"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || pwd)"
 COMPOSE_FILE_LOCAL="${SCRIPT_DIR}/docker-compose.yaml"
 
-VERSION="1.0.0"
+VERSION="2.0.0"
 
 XGUARD_CORE_TAG="2"
 XGUARD_PROXY_TAG="2"
 XGUARD_GATEWAY_TAG="2"
-IMAGE_MODE="2"
 
 check_character_support() {
   echo -e "$1" | grep -q "$1"
@@ -89,9 +93,9 @@ print_header() {
           #
 LOGO
   echo -e "${C_END}"
-  echo "XGuard docker-compose 2.0 setup script"
+  echo "XGuard docker compose setup script"
   echo "Version: ${VERSION}"
-  echo -e "Copyright ©2023-2026 ${C_BOLD}defguard sp. z o.o.${C_END} <${C_BG_GREY}${C_YELLOW}https://defguard.net/${C_END}>"
+  echo -e "XGuard is a fork of Defguard (copyright ©2023-2026 ${C_BOLD}defguard sp. z o.o.${C_END}), AGPL-3.0"
   echo
 }
 
@@ -99,8 +103,7 @@ usage() {
   echo "Usage: $(basename "$0") [OPTIONS]"
   echo
   echo "Available options:"
-  echo "  --dev             use development images"
-  echo "  --pre-release     use pre-release images"
+  echo "  --tag TAG         image tag for Core, Edge and Gateway (default: 2; for example 2.2.0)"
   echo "  --no-masquerade   disable IP masquerade on the gateway"
   echo "  --version         show version and exit"
   echo "  --help            show this help and exit"
@@ -117,18 +120,13 @@ parse_args() {
       --no-masquerade)
         MASQUERADE=false
         shift ;;
-      --dev)
-        IMAGE_MODE="dev"
-        XGUARD_CORE_TAG="dev"
-        XGUARD_PROXY_TAG="dev"
-        XGUARD_GATEWAY_TAG="dev"
-        shift ;;
-      --pre-release)
-        IMAGE_MODE="pre-release"
-        XGUARD_CORE_TAG="pre-release"
-        XGUARD_PROXY_TAG="pre-release"
-        XGUARD_GATEWAY_TAG="pre-release"
-        shift ;;
+      --tag)
+        [[ $# -ge 2 && -n "$2" ]] || die "--tag needs a value, for example --tag 2.2.0"
+        [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die "Invalid tag: $2"
+        XGUARD_CORE_TAG="$2"
+        XGUARD_PROXY_TAG="$2"
+        XGUARD_GATEWAY_TAG="$2"
+        shift 2 ;;
       --version)
         echo "$(basename "$0") version $VERSION"
         exit 0 ;;
@@ -181,8 +179,9 @@ check_deps() {
 }
 
 check_volumes() {
-  if [[ -d ".volumes" ]]; then
-    die ".volumes directory already exists. Remove it before running setup, or this may overwrite an existing installation."
+  # The compose project is called "xguard", so its database volume is "xguard_db".
+  if docker volume inspect xguard_db &>/dev/null; then
+    die "Docker volume xguard_db already exists (an existing installation). Start it with 'docker compose up -d', or remove it with 'docker compose down -v' (deletes all data) before running setup."
   fi
 }
 
@@ -200,7 +199,7 @@ download_compose_file() {
     return
   fi
 
-  info "Downloading docker-compose.setup.yaml..."
+  info "Downloading docker-compose.yaml..."
   if command -v curl &>/dev/null; then
     curl -sSfL "$COMPOSE_FILE_URL" -o "$COMPOSE_FILE"
   else
@@ -232,50 +231,71 @@ configure_logging() {
   success "journald found – container logs go to the system journal."
 }
 
+gen_setup_code() {
+  # 20 characters from an alphabet without look-alikes, grouped in fours like Core's own codes.
+  local alphabet="ABCDEFGHJKMNPQRSTVWXYZ23456789" code="" byte i
+  for i in $(seq 1 20); do
+    byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+    # 30 symbols: reject 240-255 so that every symbol is equally likely.
+    while (( byte >= 240 )); do byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' '); done
+    code+="${alphabet:byte % 30:1}"
+    if (( i % 4 == 0 && i < 20 )); then code+="-"; fi
+  done
+  printf '%s' "$code"
+}
+
 write_env() {
   section "Generating configuration"
 
   if [[ -f ".env" ]]; then
     warn ".env already exists – skipping generation. Remove it to regenerate."
+    SETUP_CODE=$(sed -n 's/^XGUARD_SETUP_TOKEN=//p' .env | head -n 1)
     return
   fi
 
-  local db_password
-  db_password=$(gen_secret | head -c 24)
+  local db_password edge_token gateway_token
+  db_password=$(gen_secret | head -c 32)
+  edge_token=$(gen_secret)
+  gateway_token=$(gen_secret)
+  [[ ${#db_password} -eq 32 && ${#edge_token} -eq 64 && ${#gateway_token} -eq 64 ]] \
+    || die "Could not generate random secrets (needs openssl or /dev/urandom)."
+  SETUP_CODE=$(gen_setup_code)
 
-  case "$IMAGE_MODE" in
-    dev)         info "Image mode: ${C_RED}development${C_END}" ;;
-    pre-release) info "Image mode: ${C_YELLOW}pre-release${C_END}" ;;
-    *)           info "Image mode: ${C_GREEN}latest 2.0${C_END}" ;;
-  esac
+  info "Image tags: core ${XGUARD_CORE_TAG}, edge ${XGUARD_PROXY_TAG}, gateway ${XGUARD_GATEWAY_TAG}"
 
-  cat > .env << EOF
+  (
+    umask 077
+    cat > .env << ENVEOF
 # XGuard – generated by setup.sh on $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+# All settings: docker-compose2.0/.env.example in Sajjad-alaa/xguard-deployment.
 
 XGUARD_CORE_TAG=${XGUARD_CORE_TAG}
 XGUARD_PROXY_TAG=${XGUARD_PROXY_TAG}
 XGUARD_GATEWAY_TAG=${XGUARD_GATEWAY_TAG}
 
-POSTGRES_DB=xguard
-POSTGRES_USER=xguard
-POSTGRES_PASSWORD=${db_password}
-
 XGUARD_DB_NAME=xguard
 XGUARD_DB_USER=xguard
 XGUARD_DB_PASSWORD=${db_password}
 
-XGUARD_MASQUERADE=${MASQUERADE}
-EOF
+# Core adopts Edge and Gateway with these tokens at its first start.
+XGUARD_EDGE_ADOPTION_TOKEN=${edge_token}
+XGUARD_GATEWAY_ADOPTION_TOKEN=${gateway_token}
 
-    success ".env written"
+# Setup code for the first admin (valid only until the first admin exists).
+XGUARD_SETUP_TOKEN=${SETUP_CODE}
+
+# The wizard is reached over plain HTTP. Set false once HTTPS is in front of Core.
+XGUARD_COOKIE_INSECURE=true
+
+XGUARD_MASQUERADE=${MASQUERADE}
+ENVEOF
+  )
+
+  success ".env written (mode 600)"
 }
 
 launch() {
   section "Starting XGuard"
-
-  mkdir -p .volumes/certs/edge
-  mkdir -p .volumes/certs/gateway
-  mkdir -p .volumes/db
 
   info "Pulling images (this may take a moment)..."
   docker compose -f "$COMPOSE_FILE" pull
@@ -302,9 +322,13 @@ show_wizard_info() {
   echo -e "  ║   Continue setup in your browser:                    ║"
   printf  "  ║   %-51s║\n" "${wizard_url}"
   echo -e "  ║                                                      ║"
+  printf  "  ║   Setup code: %-39s║\n" "${SETUP_CODE:-in .env (XGUARD_SETUP_TOKEN)}"
+  echo -e "  ║                                                      ║"
   echo -e "  ╚══════════════════════════════════════════════════════╝${C_END}"
   echo
 }
+
+SETUP_CODE=""
 
 main() {
   init_term

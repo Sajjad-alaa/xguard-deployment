@@ -7,4 +7,8 @@ metadata:
 data:
   XGUARD_PROXY_HTTP_PORT: {{ .Values.service.web.port | quote }}
   XGUARD_PROXY_GRPC_PORT: {{ .Values.service.grpc.port | quote }}
-  XGUARD_PROXY_URL: {{ .Values.publicUrl | quote }}
+  XGUARD_PROXY_LOG_LEVEL: {{ .Values.logLevel | quote }}
+  XGUARD_PROXY_CLIENT_IP_HEADER: {{ .Values.clientIpHeader | quote }}
+  {{- with .Values.trustedProxies }}
+  XGUARD_PROXY_TRUSTED_PROXIES: {{ . | quote }}
+  {{- end }}

@@ -6,6 +6,8 @@ metadata:
   name: {{ include "xguard-gateway.fullname" . }}-grpc-headless
 spec:
   clusterIP: None
+  # Core adopts the gateway through this name (<pod>.<service>) before the pod is ready.
+  publishNotReadyAddresses: true
   ports:
     - name: grpc
       port: {{ .Values.service.grpc.port }}

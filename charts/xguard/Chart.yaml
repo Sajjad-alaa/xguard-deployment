@@ -1,24 +1,32 @@
 apiVersion: v2
 name: xguard
-description: XGuard is an open-source enterprise WireGuard VPN with MFA and SSO.
-icon: https://xguard.local/favicon/favicon-512x512.png
+description: "XGuard (AGPL-3.0 fork of Defguard): WireGuard VPN with MFA, SSO and device posture. Core, PostgreSQL and optionally Edge and Gateway."
+
+home: https://github.com/Sajjad-alaa/xguard-core
+sources:
+  - https://github.com/Sajjad-alaa/xguard-deployment
+  - https://github.com/Sajjad-alaa/xguard-core
+  - https://github.com/Sajjad-alaa/xguard-proxy
+  - https://github.com/Sajjad-alaa/xguard-gateway
+annotations:
+  licenses: Apache-2.0
 
 type: application
-version: 2.2.0
-appVersion: 2.2.0
+version: 2.2.1
+appVersion: 2.2.1
 
 dependencies:
   - name: postgresql
     condition: postgresql.enabled
     version: 18.7.11
     repository: https://charts.bitnami.com/bitnami
+  # The Edge and Gateway charts come from this repository (no chart repository is published
+  # yet). Run `helm dependency build charts/xguard` before installing.
   - name: xguard-proxy
     condition: xguard-proxy.enabled
-    version: 2.2.0
-    repository: https://sajjad-alaa.github.io/xguard-deployment
-    # repository: "file://../xguard-proxy"
+    version: 2.2.1
+    repository: "file://../xguard-proxy"
   - name: xguard-gateway
     condition: xguard-gateway.enabled
-    version: 2.2.0
-    repository: https://sajjad-alaa.github.io/xguard-deployment
-    # repository: "file://../xguard-gateway"
+    version: 2.2.1
+    repository: "file://../xguard-gateway"

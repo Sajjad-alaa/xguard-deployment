@@ -9,12 +9,43 @@
       "title": "additionalEnvFromConfigMap",
       "type": "string"
     },
-    "affinity": {
+    "adoptionToken": {
       "additionalProperties": false,
+      "description": "Adoption token (XGUARD_PROXY_ADOPTION_TOKEN): Core must present it to adopt this Edge.\nexistingSecret is rendered with tpl, so it may contain \"{{ .Release.Name }}\". Empty: Edge\ngenerates a token at first start and prints it once to its log (\"Edge adoption token: ...\").",
+      "properties": {
+        "existingSecret": {
+          "default": "",
+          "required": [],
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "default": "edge",
+          "required": [],
+          "title": "key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "existingSecret",
+        "key"
+      ],
+      "title": "adoptionToken",
+      "type": "object"
+    },
+    "affinity": {
+      "additionalProperties": true,
       "description": "xguard-proxy pod affinity",
       "required": [],
       "title": "affinity",
       "type": "object"
+    },
+    "clientIpHeader": {
+      "default": "x-forwarded-for",
+      "description": "Header the trusted proxy puts the client address in: x-forwarded-for, x-real-ip or forwarded.",
+      "required": [],
+      "title": "clientIpHeader",
+      "type": "string"
     },
     "enabled": {
       "default": false,
@@ -85,7 +116,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
@@ -109,7 +140,7 @@
               "type": "string"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -136,7 +167,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
@@ -160,7 +191,7 @@
               "type": "string"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -191,6 +222,13 @@
       "title": "ingress",
       "type": "object"
     },
+    "logLevel": {
+      "default": "info",
+      "description": "Edge log level (XGUARD_PROXY_LOG_LEVEL)",
+      "required": [],
+      "title": "logLevel",
+      "type": "string"
+    },
     "nameOverride": {
       "default": "",
       "description": "xguard-proxy name override",
@@ -199,7 +237,7 @@
       "type": "string"
     },
     "nodeSelector": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-proxy pod node selection",
       "required": [],
       "title": "nodeSelector",
@@ -207,15 +245,17 @@
     },
     "persistence": {
       "additionalProperties": false,
-      "description": "xguard-proxy persistent storage for configuration files",
+      "description": "xguard-proxy persistent storage configuration",
       "properties": {
         "size": {
           "default": "32Mi",
+          "required": [],
           "title": "size",
           "type": "string"
         },
         "storageClassName": {
           "default": "",
+          "required": [],
           "title": "storageClassName",
           "type": "string"
         }
@@ -228,29 +268,86 @@
       "type": "object"
     },
     "podAnnotations": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-proxy pod annotations",
       "required": [],
       "title": "podAnnotations",
       "type": "object"
     },
     "podLabels": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-proxy pod labels",
       "required": [],
       "title": "podLabels",
       "type": "object"
     },
     "podSecurityContext": {
-      "additionalProperties": false,
-      "description": "xguard-proxy pod security context",
-      "required": [],
+      "additionalProperties": true,
+      "description": "xguard-proxy pod security context. The image runs as UID/GID 10001; fsGroup makes the\ncertificate volume writable. The sysctl lets the unprivileged process bind ports 80 (ACME)\nand 443 (HTTPS with its own certificate); it is a \"safe\" sysctl (Kubernetes 1.22+).",
+      "properties": {
+        "fsGroup": {
+          "default": 10001,
+          "required": [],
+          "title": "fsGroup",
+          "type": "integer"
+        },
+        "runAsGroup": {
+          "default": 10001,
+          "required": [],
+          "title": "runAsGroup",
+          "type": "integer"
+        },
+        "runAsNonRoot": {
+          "default": true,
+          "required": [],
+          "title": "runAsNonRoot",
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "default": 10001,
+          "required": [],
+          "title": "runAsUser",
+          "type": "integer"
+        },
+        "seccompProfile": {
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "default": "RuntimeDefault",
+              "required": [],
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "seccompProfile",
+          "type": "object"
+        },
+        "sysctls": {
+          "items": {
+            "type": "object"
+          },
+          "required": [],
+          "title": "sysctls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "runAsNonRoot",
+        "runAsUser",
+        "runAsGroup",
+        "fsGroup",
+        "seccompProfile",
+        "sysctls"
+      ],
       "title": "podSecurityContext",
       "type": "object"
     },
     "publicUrl": {
       "default": "http://enrollment.local",
-      "description": "this should be a URL based on xguard-proxy.ingress.web.host",
+      "description": "Public URL of the enrollment portal (based on ingress.web.host). The xguard chart passes it to\nCore as XGUARD_ENROLLMENT_URL.",
       "required": [],
       "title": "publicUrl",
       "type": "string"
@@ -263,16 +360,52 @@
       "type": "integer"
     },
     "resources": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-proxy pod resource configuration",
       "required": [],
       "title": "resources",
       "type": "object"
     },
     "securityContext": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-proxy container security context",
-      "required": [],
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "default": false,
+          "required": [],
+          "title": "allowPrivilegeEscalation",
+          "type": "boolean"
+        },
+        "capabilities": {
+          "additionalProperties": true,
+          "properties": {
+            "drop": {
+              "items": {
+                "type": "string"
+              },
+              "required": [],
+              "title": "drop",
+              "type": "array"
+            }
+          },
+          "required": [
+            "drop"
+          ],
+          "title": "capabilities",
+          "type": "object"
+        },
+        "readOnlyRootFilesystem": {
+          "default": true,
+          "required": [],
+          "title": "readOnlyRootFilesystem",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowPrivilegeEscalation",
+        "readOnlyRootFilesystem",
+        "capabilities"
+      ],
       "title": "securityContext",
       "type": "object"
     },
@@ -284,7 +417,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "properties": {
                 "traefik.ingress.kubernetes.io/service.serversscheme": {
                   "default": "h2c",
@@ -300,7 +433,7 @@
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -331,13 +464,13 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -377,7 +510,7 @@
       "description": "xguard-proxy service account configuration",
       "properties": {
         "annotations": {
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": [],
           "title": "annotations",
           "type": "object"
@@ -404,11 +537,22 @@
       "required": [],
       "title": "tolerations",
       "type": "array"
+    },
+    "trustedProxies": {
+      "default": "",
+      "description": "Reverse proxies (ingress controller, load balancer) whose forwarding header Edge believes:\ncomma-separated IPs or CIDRs (XGUARD_PROXY_TRUSTED_PROXIES). Empty: loopback only, so behind\nan ingress controller every client would share the controller's address. Set the controller\npods' addresses or the pod CIDR.",
+      "required": [],
+      "title": "trustedProxies",
+      "type": "string"
     }
   },
   "required": [
     "enabled",
     "publicUrl",
+    "adoptionToken",
+    "trustedProxies",
+    "clientIpHeader",
+    "logLevel",
     "fullnameOverride",
     "nameOverride",
     "image",
@@ -420,10 +564,10 @@
     "podAnnotations",
     "podLabels",
     "podSecurityContext",
-    "persistence",
     "securityContext",
     "replicaCount",
     "resources",
+    "persistence",
     "service",
     "serviceAccount",
     "additionalEnvFromConfigMap"

@@ -29,10 +29,19 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: {{ .Chart.Name }}
-          {{- if .Values.healthCheck.enabled }}
+          {{- if or .Values.healthCheck.enabled .Values.adoptionToken.existingSecret }}
           env:
+            {{- if .Values.healthCheck.enabled }}
             - name: HEALTH_PORT
-              value: {{ .Values.healthCheck.port }}
+              value: {{ .Values.healthCheck.port | quote }}
+            {{- end }}
+            {{- with .Values.adoptionToken.existingSecret }}
+            - name: XGUARD_GATEWAY_ADOPTION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ tpl . $ }}
+                  key: {{ $.Values.adoptionToken.key }}
+            {{- end }}
           {{- end }}
           envFrom:
             - configMapRef:
@@ -48,28 +57,29 @@ spec:
               containerPort: {{ .Values.service.grpc.port }}
               protocol: TCP
             - name: wireguard
-              containerPort: {{ .Values.service.wireguard.port }}
+              containerPort: {{ .Values.service.wireguard.targetPort }}
               protocol: UDP
+            {{- if .Values.healthCheck.enabled }}
+            - name: health
+              containerPort: {{ .Values.healthCheck.port }}
+              protocol: TCP
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if .Values.healthCheck.enabled }}
           livenessProbe:
-            httpGet:
-              path: /
-              port: {{ .Values.healthCheck.port }}
+            tcpSocket:
+              port: grpc
             initialDelaySeconds: {{ .Values.healthCheck.livenessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.healthCheck.livenessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.healthCheck.livenessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.healthCheck.livenessProbe.failureThreshold }}
           readinessProbe:
-            httpGet:
-              path: /
-              port: {{ .Values.healthCheck.port }}
+            tcpSocket:
+              port: grpc
             initialDelaySeconds: {{ .Values.healthCheck.readinessProbe.initialDelaySeconds }}
             periodSeconds: {{ .Values.healthCheck.readinessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.healthCheck.readinessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.healthCheck.readinessProbe.failureThreshold }}
-          {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           volumeMounts:

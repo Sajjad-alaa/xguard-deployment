@@ -1,16 +1,13 @@
-1. Get the application URL by running these commands:
-{{- if contains "NodePort" .Values.service.wireguard.type }}
-  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "xguard-gateway.fullname" . }})
-  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
-  echo http://$NODE_IP:$NODE_PORT
-{{- else if contains "LoadBalancer" .Values.service.wireguard.type }}
-     NOTE: It may take a few minutes for the LoadBalancer IP to be available.
-           You can watch the status of by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "xguard-gateway.fullname" . }}'
-  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "xguard-gateway.fullname" . }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
-  echo http://$SERVICE_IP:{{ .Values.service.wireguard.port }}
-{{- else if contains "ClusterIP" .Values.service.wireguard.type }}
-  export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "xguard-gateway.name" . }},app.kubernetes.io/instance={{ .Release.Name }}" -o jsonpath="{.items[0].metadata.name}")
-  export CONTAINER_PORT=$(kubectl get pod --namespace {{ .Release.Namespace }} $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
-  echo "Visit http://127.0.0.1:8080 to use your application"
-  kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8080:$CONTAINER_PORT
+XGuard Gateway {{ .Values.image.tag | default .Chart.AppVersion }} is being installed as {{ include "xguard-gateway.fullname" . }}.
+
+Core adopts it over gRPC at {{ include "xguard-gateway.fullname" . }}-0.{{ include "xguard-gateway.fullname" . }}-grpc-headless.{{ .Release.Namespace }}.svc:{{ .Values.service.grpc.port }}
+(one address per replica).
+{{- if .Values.adoptionToken.existingSecret }}
+The adoption token is in Secret {{ tpl .Values.adoptionToken.existingSecret . }} (key {{ .Values.adoptionToken.key }}).
+{{- else }}
+Read the adoption token the gateway generated at first start:
+  kubectl --namespace {{ .Release.Namespace }} logs {{ include "xguard-gateway.fullname" . }}-0 | grep "Gateway adoption token"
 {{- end }}
+
+WireGuard is exposed by Service {{ include "xguard-gateway.fullname" . }}-wireguard ({{ .Values.service.wireguard.type }}, UDP {{ .Values.service.wireguard.port }}).
+Set the location's endpoint in Core to the address clients reach it at.

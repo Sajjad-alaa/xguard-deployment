@@ -10,15 +10,54 @@
       "type": "string"
     },
     "affinity": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core pod affinity configuration",
       "required": [],
       "title": "affinity",
       "type": "object"
     },
+    "androidAttestationSigningCertSha256": {
+      "default": "",
+      "description": "SHA-256 digests (64 hex characters, comma-separated) of the XGuard Android app's release\nsigning certificates (XGUARD_ANDROID_ATTESTATION_SIGNING_CERT_SHA256). Empty: Android key\nattestation checks the package name only.",
+      "required": [],
+      "title": "androidAttestationSigningCertSha256",
+      "type": "string"
+    },
+    "autoAdoption": {
+      "additionalProperties": false,
+      "description": "Automatic adoption of the bundled Edge and Gateway (when both sub-charts are enabled) at Core's\nfirst start: Core adopts pod 0 of each StatefulSet with the adoption tokens from a Secret with\nthe keys \"edge\" and \"gateway\". Empty existingSecret: the chart creates\n\"<release>-xguard-adoption\" with random tokens (kept on upgrade and uninstall). The sub-charts\nread the same Secret (xguard-proxy.adoptionToken / xguard-gateway.adoptionToken).",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "existingSecret": {
+          "default": "",
+          "required": [],
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "waitTimeoutSeconds": {
+          "default": 300,
+          "description": "How long Core's init container waits for Edge and Gateway to listen, in seconds.",
+          "required": [],
+          "title": "waitTimeoutSeconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "enabled",
+        "existingSecret",
+        "waitTimeoutSeconds"
+      ],
+      "title": "autoAdoption",
+      "type": "object"
+    },
     "autoscaling": {
       "additionalProperties": false,
-      "description": "xguard-core pod autoscaling configuration",
+      "description": "Core runs as a single instance; autoscaling must remain disabled.",
       "properties": {
         "enabled": {
           "default": false,
@@ -71,925 +110,16 @@
       "title": "cookie",
       "type": "object"
     },
-    "xguard-gateway": {
-      "additionalProperties": false,
-      "description": "\nsub-chart xguard-gateway\n",
-      "properties": {
-        "additionalEnvFromConfigMap": {
-          "default": "",
-          "description": "xguard-gateway pod additional ENV from configmap",
-          "required": [],
-          "title": "additionalEnvFromConfigMap",
-          "type": "string"
-        },
-        "affinity": {
-          "additionalProperties": false,
-          "description": "xguard-gateway pod affinity configuration",
-          "required": [],
-          "title": "affinity",
-          "type": "object"
-        },
-        "enabled": {
-          "default": false,
-          "required": [],
-          "title": "enabled",
-          "type": "boolean"
-        },
-        "fullnameOverride": {
-          "default": "",
-          "description": "xguard-gateway full name override",
-          "required": [],
-          "title": "fullnameOverride",
-          "type": "string"
-        },
-        "global": {
-          "additionalProperties": true,
-          "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
-          "required": [],
-          "title": "global",
-          "type": "object"
-        },
-        "healthCheck": {
-          "additionalProperties": false,
-          "description": "xguard-gateway health check configuration",
-          "properties": {
-            "enabled": {
-              "default": false,
-              "required": [],
-              "title": "enabled",
-              "type": "boolean"
-            },
-            "livenessProbe": {
-              "additionalProperties": false,
-              "properties": {
-                "failureThreshold": {
-                  "default": 3,
-                  "required": [],
-                  "title": "failureThreshold",
-                  "type": "integer"
-                },
-                "initialDelaySeconds": {
-                  "default": 30,
-                  "required": [],
-                  "title": "initialDelaySeconds",
-                  "type": "integer"
-                },
-                "periodSeconds": {
-                  "default": 10,
-                  "required": [],
-                  "title": "periodSeconds",
-                  "type": "integer"
-                },
-                "timeoutSeconds": {
-                  "default": 5,
-                  "required": [],
-                  "title": "timeoutSeconds",
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "initialDelaySeconds",
-                "periodSeconds",
-                "timeoutSeconds",
-                "failureThreshold"
-              ],
-              "title": "livenessProbe",
-              "type": "object"
-            },
-            "port": {
-              "default": 35053,
-              "required": [],
-              "title": "port",
-              "type": "integer"
-            },
-            "readinessProbe": {
-              "additionalProperties": false,
-              "properties": {
-                "failureThreshold": {
-                  "default": 3,
-                  "required": [],
-                  "title": "failureThreshold",
-                  "type": "integer"
-                },
-                "initialDelaySeconds": {
-                  "default": 10,
-                  "required": [],
-                  "title": "initialDelaySeconds",
-                  "type": "integer"
-                },
-                "periodSeconds": {
-                  "default": 10,
-                  "required": [],
-                  "title": "periodSeconds",
-                  "type": "integer"
-                },
-                "timeoutSeconds": {
-                  "default": 5,
-                  "required": [],
-                  "title": "timeoutSeconds",
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "initialDelaySeconds",
-                "periodSeconds",
-                "timeoutSeconds",
-                "failureThreshold"
-              ],
-              "title": "readinessProbe",
-              "type": "object"
-            }
-          },
-          "required": [
-            "enabled",
-            "port",
-            "livenessProbe",
-            "readinessProbe"
-          ],
-          "title": "healthCheck",
-          "type": "object"
-        },
-        "image": {
-          "additionalProperties": false,
-          "description": "xguard-gateway container image configuration",
-          "properties": {
-            "pullPolicy": {
-              "default": "IfNotPresent",
-              "required": [],
-              "title": "pullPolicy",
-              "type": "string"
-            },
-            "repository": {
-              "default": "ghcr.io/sajjad-alaa/xguard-gateway",
-              "required": [],
-              "title": "repository",
-              "type": "string"
-            },
-            "tag": {
-              "default": "",
-              "required": [],
-              "title": "tag",
-              "type": "string"
-            }
-          },
-          "required": [
-            "pullPolicy",
-            "repository",
-            "tag"
-          ],
-          "title": "image",
-          "type": "object"
-        },
-        "imagePullSecrets": {
-          "description": "xguard-gateway container image pull secrets",
-          "items": {
-            "required": []
-          },
-          "required": [],
-          "title": "imagePullSecrets",
-          "type": "array"
-        },
-        "logLevel": {
-          "default": "debug",
-          "description": "rust log level, default is debug",
-          "required": [],
-          "title": "logLevel",
-          "type": "string"
-        },
-        "nameOverride": {
-          "default": "",
-          "description": "xguard-gateway name override",
-          "required": [],
-          "title": "nameOverride",
-          "type": "string"
-        },
-        "nodeSelector": {
-          "additionalProperties": false,
-          "description": "xguard-gateway node selector configuration",
-          "required": [],
-          "title": "nodeSelector",
-          "type": "object"
-        },
-        "persistence": {
-          "additionalProperties": false,
-          "description": "xguard-gateway persistent storage for certificates",
-          "properties": {
-            "size": {
-              "default": "32Mi",
-              "title": "size",
-              "type": "string"
-            },
-            "storageClassName": {
-              "default": "",
-              "title": "storageClassName",
-              "type": "string"
-            }
-          },
-          "required": [
-            "size",
-            "storageClassName"
-          ],
-          "title": "persistence",
-          "type": "object"
-        },
-        "podAnnotations": {
-          "additionalProperties": false,
-          "description": "xguard-gateway pod annotations",
-          "required": [],
-          "title": "podAnnotations",
-          "type": "object"
-        },
-        "podLabels": {
-          "additionalProperties": false,
-          "description": "xguard-gateway pod labels",
-          "required": [],
-          "title": "podLabels",
-          "type": "object"
-        },
-        "podSecurityContext": {
-          "additionalProperties": false,
-          "description": "xguard-gateway pod security context",
-          "required": [],
-          "title": "podSecurityContext",
-          "type": "object"
-        },
-        "replicaCount": {
-          "default": 1,
-          "description": "xguard-gateway pod replica count",
-          "required": [],
-          "title": "replicaCount",
-          "type": "integer"
-        },
-        "resources": {
-          "additionalProperties": false,
-          "description": "xguard-gateway pod resources",
-          "required": [],
-          "title": "resources",
-          "type": "object"
-        },
-        "securityContext": {
-          "additionalProperties": false,
-          "description": "xguard-gateway container security context\nelevated priveleges are required for managing network interfaces",
-          "properties": {
-            "allowPrivilegeEscalation": {
-              "default": true,
-              "required": [],
-              "title": "allowPrivilegeEscalation",
-              "type": "boolean"
-            },
-            "capabilities": {
-              "additionalProperties": false,
-              "properties": {
-                "add": {
-                  "items": {
-                    "anyOf": [
-                      {
-                        "required": [],
-                        "type": "string"
-                      },
-                      {
-                        "required": [],
-                        "type": "string"
-                      }
-                    ],
-                    "required": []
-                  },
-                  "required": [],
-                  "title": "add",
-                  "type": "array"
-                }
-              },
-              "required": [
-                "add"
-              ],
-              "title": "capabilities",
-              "type": "object"
-            },
-            "privileged": {
-              "default": true,
-              "required": [],
-              "title": "privileged",
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "allowPrivilegeEscalation",
-            "privileged",
-            "capabilities"
-          ],
-          "title": "securityContext",
-          "type": "object"
-        },
-        "service": {
-          "additionalProperties": false,
-          "description": "xguard-gateway service configuration",
-          "properties": {
-            "grpc": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "traefik.ingress.kubernetes.io/service.serversscheme": {
-                      "default": "h2c",
-                      "required": [],
-                      "title": "traefik.ingress.kubernetes.io/service.serversscheme",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "traefik.ingress.kubernetes.io/service.serversscheme"
-                  ],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "port": {
-                  "default": 50066,
-                  "required": [],
-                  "title": "port",
-                  "type": "integer"
-                },
-                "type": {
-                  "default": "ClusterIP",
-                  "required": [],
-                  "title": "type",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "annotations",
-                "labels",
-                "port",
-                "type"
-              ],
-              "title": "grpc",
-              "type": "object"
-            },
-            "wireguard": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "port": {
-                  "default": 32140,
-                  "required": [],
-                  "title": "port",
-                  "type": "integer"
-                },
-                "type": {
-                  "default": "ClusterIP",
-                  "required": [],
-                  "title": "type",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "annotations",
-                "labels",
-                "port",
-                "type"
-              ],
-              "title": "wireguard",
-              "type": "object"
-            }
-          },
-          "required": [
-            "wireguard"
-          ],
-          "title": "service",
-          "type": "object"
-        },
-        "serviceAccount": {
-          "additionalProperties": false,
-          "description": "xguard-gateway serviceaccount configuration",
-          "properties": {
-            "annotations": {
-              "additionalProperties": false,
-              "required": [],
-              "title": "annotations",
-              "type": "object"
-            },
-            "create": {
-              "default": true,
-              "required": [],
-              "title": "create",
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "annotations",
-            "create"
-          ],
-          "title": "serviceAccount",
-          "type": "object"
-        },
-        "statsPeriod": {
-          "default": 30,
-          "description": "Defines how often (in seconds) should interface statistics be sent to XGuard server",
-          "required": [],
-          "title": "statsPeriod",
-          "type": "integer"
-        },
-        "tolerations": {
-          "description": "xguard-gateway pod tolerations",
-          "items": {
-            "required": []
-          },
-          "required": [],
-          "title": "tolerations",
-          "type": "array"
-        },
-        "userspace": {
-          "default": "false",
-          "description": "Use userspace WireGuard implementation, useful on systems without native wireguard support. Set to true/false",
-          "required": [],
-          "title": "userspace",
-          "type": "string"
-        }
-      },
-      "required": [
-        "enabled",
-        "userspace",
-        "statsPeriod",
-        "logLevel",
-        "fullnameOverride",
-        "nameOverride",
-        "image",
-        "imagePullSecrets",
-        "affinity",
-        "nodeSelector",
-        "tolerations",
-        "podAnnotations",
-        "podLabels",
-        "replicaCount",
-        "resources",
-        "podSecurityContext",
-        "securityContext",
-        "additionalEnvFromConfigMap",
-        "service",
-        "serviceAccount"
-      ],
-      "title": "xguard-gateway",
-      "type": "object"
-    },
-    "xguard-proxy": {
-      "additionalProperties": false,
-      "description": "\nsub-chart xguard-proxy\n",
-      "properties": {
-        "additionalEnvFromConfigMap": {
-          "default": "",
-          "description": "xguard-proxy additional ENV from configmap",
-          "required": [],
-          "title": "additionalEnvFromConfigMap",
-          "type": "string"
-        },
-        "affinity": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod affinity",
-          "required": [],
-          "title": "affinity",
-          "type": "object"
-        },
-        "enabled": {
-          "default": false,
-          "description": "xguard-proxy is turned off by default. enable to allow use of the enrollment interface",
-          "required": [],
-          "title": "enabled",
-          "type": "boolean"
-        },
-        "fullnameOverride": {
-          "default": "",
-          "description": "xguard-proxy full name override",
-          "required": [],
-          "title": "fullnameOverride",
-          "type": "string"
-        },
-        "global": {
-          "additionalProperties": true,
-          "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
-          "required": [],
-          "title": "global",
-          "type": "object"
-        },
-        "image": {
-          "additionalProperties": false,
-          "description": "xguard-proxy container image configuration",
-          "properties": {
-            "pullPolicy": {
-              "default": "IfNotPresent",
-              "required": [],
-              "title": "pullPolicy",
-              "type": "string"
-            },
-            "repository": {
-              "default": "ghcr.io/sajjad-alaa/xguard-proxy",
-              "required": [],
-              "title": "repository",
-              "type": "string"
-            },
-            "tag": {
-              "default": "",
-              "required": [],
-              "title": "tag",
-              "type": "string"
-            }
-          },
-          "required": [
-            "pullPolicy",
-            "repository",
-            "tag"
-          ],
-          "title": "image",
-          "type": "object"
-        },
-        "imagePullSecrets": {
-          "description": "xguard-proxy container image pull secrets configuration",
-          "items": {
-            "required": []
-          },
-          "required": [],
-          "title": "imagePullSecrets",
-          "type": "array"
-        },
-        "ingress": {
-          "additionalProperties": false,
-          "description": "xguard-proxy ingress configuration",
-          "properties": {
-            "grpc": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "className": {
-                  "default": "",
-                  "required": [],
-                  "title": "className",
-                  "type": "string"
-                },
-                "enabled": {
-                  "default": true,
-                  "required": [],
-                  "title": "enabled",
-                  "type": "boolean"
-                },
-                "host": {
-                  "default": "enrollment-grpc.local",
-                  "required": [],
-                  "title": "host",
-                  "type": "string"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "tls": {
-                  "default": false,
-                  "required": [],
-                  "title": "tls",
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "annotations",
-                "className",
-                "enabled",
-                "host",
-                "labels",
-                "tls"
-              ],
-              "title": "grpc",
-              "type": "object"
-            },
-            "web": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "className": {
-                  "default": "",
-                  "required": [],
-                  "title": "className",
-                  "type": "string"
-                },
-                "enabled": {
-                  "default": true,
-                  "required": [],
-                  "title": "enabled",
-                  "type": "boolean"
-                },
-                "host": {
-                  "default": "enrollment.local",
-                  "required": [],
-                  "title": "host",
-                  "type": "string"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "tls": {
-                  "default": false,
-                  "required": [],
-                  "title": "tls",
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "annotations",
-                "className",
-                "enabled",
-                "host",
-                "labels",
-                "tls"
-              ],
-              "title": "web",
-              "type": "object"
-            }
-          },
-          "required": [
-            "grpc",
-            "web"
-          ],
-          "title": "ingress",
-          "type": "object"
-        },
-        "nameOverride": {
-          "default": "",
-          "description": "xguard-proxy name override",
-          "required": [],
-          "title": "nameOverride",
-          "type": "string"
-        },
-        "nodeSelector": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod node selection",
-          "required": [],
-          "title": "nodeSelector",
-          "type": "object"
-        },
-        "persistence": {
-          "additionalProperties": false,
-          "description": "xguard-proxy persistent storage for configuration files",
-          "properties": {
-            "size": {
-              "default": "32Mi",
-              "title": "size",
-              "type": "string"
-            },
-            "storageClassName": {
-              "default": "",
-              "title": "storageClassName",
-              "type": "string"
-            }
-          },
-          "required": [
-            "size",
-            "storageClassName"
-          ],
-          "title": "persistence",
-          "type": "object"
-        },
-        "podAnnotations": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod annotations",
-          "required": [],
-          "title": "podAnnotations",
-          "type": "object"
-        },
-        "podLabels": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod labels",
-          "required": [],
-          "title": "podLabels",
-          "type": "object"
-        },
-        "podSecurityContext": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod security context",
-          "required": [],
-          "title": "podSecurityContext",
-          "type": "object"
-        },
-        "publicUrl": {
-          "default": "http://enrollment.local",
-          "description": "this should be a URL based on xguard-proxy.ingress.web.host",
-          "required": [],
-          "title": "publicUrl",
-          "type": "string"
-        },
-        "replicaCount": {
-          "default": 1,
-          "description": "xguard-proxy container replica count",
-          "required": [],
-          "title": "replicaCount",
-          "type": "integer"
-        },
-        "resources": {
-          "additionalProperties": false,
-          "description": "xguard-proxy pod resource configuration",
-          "required": [],
-          "title": "resources",
-          "type": "object"
-        },
-        "securityContext": {
-          "additionalProperties": false,
-          "description": "xguard-proxy container security context",
-          "required": [],
-          "title": "securityContext",
-          "type": "object"
-        },
-        "service": {
-          "additionalProperties": false,
-          "description": "xguard-proxy service configuration",
-          "properties": {
-            "grpc": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "traefik.ingress.kubernetes.io/service.serversscheme": {
-                      "default": "h2c",
-                      "required": [],
-                      "title": "traefik.ingress.kubernetes.io/service.serversscheme",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "traefik.ingress.kubernetes.io/service.serversscheme"
-                  ],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "port": {
-                  "default": 50051,
-                  "required": [],
-                  "title": "port",
-                  "type": "integer"
-                },
-                "type": {
-                  "default": "ClusterIP",
-                  "required": [],
-                  "title": "type",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "annotations",
-                "labels",
-                "port",
-                "type"
-              ],
-              "title": "grpc",
-              "type": "object"
-            },
-            "web": {
-              "additionalProperties": false,
-              "properties": {
-                "annotations": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "annotations",
-                  "type": "object"
-                },
-                "labels": {
-                  "additionalProperties": false,
-                  "required": [],
-                  "title": "labels",
-                  "type": "object"
-                },
-                "port": {
-                  "default": 8080,
-                  "required": [],
-                  "title": "port",
-                  "type": "integer"
-                },
-                "type": {
-                  "default": "ClusterIP",
-                  "required": [],
-                  "title": "type",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "annotations",
-                "labels",
-                "port",
-                "type"
-              ],
-              "title": "web",
-              "type": "object"
-            }
-          },
-          "required": [
-            "grpc",
-            "web"
-          ],
-          "title": "service",
-          "type": "object"
-        },
-        "serviceAccount": {
-          "additionalProperties": false,
-          "description": "xguard-proxy service account configuration",
-          "properties": {
-            "annotations": {
-              "additionalProperties": false,
-              "required": [],
-              "title": "annotations",
-              "type": "object"
-            },
-            "create": {
-              "default": true,
-              "required": [],
-              "title": "create",
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "annotations",
-            "create"
-          ],
-          "title": "serviceAccount",
-          "type": "object"
-        },
-        "tolerations": {
-          "description": "xguard-proxy pod tolerations",
-          "items": {
-            "required": []
-          },
-          "required": [],
-          "title": "tolerations",
-          "type": "array"
-        }
-      },
-      "required": [
-        "enabled",
-        "publicUrl",
-        "fullnameOverride",
-        "nameOverride",
-        "image",
-        "imagePullSecrets",
-        "ingress",
-        "affinity",
-        "nodeSelector",
-        "tolerations",
-        "podAnnotations",
-        "podLabels",
-        "podSecurityContext",
-        "securityContext",
-        "replicaCount",
-        "resources",
-        "service",
-        "serviceAccount",
-        "additionalEnvFromConfigMap"
-      ],
-      "title": "xguard-proxy",
-      "type": "object"
-    },
     "existingJwtSecret": {
       "default": "",
-      "description": "xguard-core existing JWT secret",
+      "description": "Only for migrating a Defguard 1.x installation: a Secret with the old \"secret-key\" (64+\ncharacters, XGUARD_SECRET_KEY). New installations generate their keys in the database.",
       "required": [],
       "title": "existingJwtSecret",
       "type": "string"
     },
     "existingOpenIdSecret": {
       "default": "",
-      "description": "xguard-core existing OpenID secret",
+      "description": "Only for migrating a Defguard 1.x installation: a Secret with the old OpenID signing key\n(\"openid-key\", PEM). New installations generate the key in the database.",
       "required": [],
       "title": "existingOpenIdSecret",
       "type": "string"
@@ -1002,6 +132,7 @@
       "type": "string"
     },
     "global": {
+      "additionalProperties": true,
       "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
       "required": [],
       "title": "global",
@@ -1053,9 +184,10 @@
       "properties": {
         "grpc": {
           "additionalProperties": false,
+          "description": "Core's gRPC port only serves the optional YubiKey provisioning worker.",
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
@@ -1067,7 +199,7 @@
               "type": "string"
             },
             "enabled": {
-              "default": true,
+              "default": false,
               "required": [],
               "title": "enabled",
               "type": "boolean"
@@ -1079,7 +211,7 @@
               "type": "string"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -1106,7 +238,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
@@ -1130,7 +262,7 @@
               "type": "string"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -1161,6 +293,13 @@
       "title": "ingress",
       "type": "object"
     },
+    "logLevel": {
+      "default": "info",
+      "description": "Core log level (XGUARD_LOG_LEVEL)",
+      "required": [],
+      "title": "logLevel",
+      "type": "string"
+    },
     "nameOverride": {
       "default": "",
       "description": "XGuard name override",
@@ -1169,30 +308,78 @@
       "type": "string"
     },
     "nodeSelector": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core node selector cnfiguration",
       "required": [],
       "title": "nodeSelector",
       "type": "object"
     },
     "podAnnotations": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core pod annotation",
       "required": [],
       "title": "podAnnotations",
       "type": "object"
     },
     "podLabels": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core pod labels",
       "required": [],
       "title": "podLabels",
       "type": "object"
     },
     "podSecurityContext": {
-      "additionalProperties": false,
-      "description": "xguard-core pod security context",
-      "required": [],
+      "additionalProperties": true,
+      "description": "xguard-core pod security context (the image runs as UID/GID 10001)",
+      "properties": {
+        "fsGroup": {
+          "default": 10001,
+          "required": [],
+          "title": "fsGroup",
+          "type": "integer"
+        },
+        "runAsGroup": {
+          "default": 10001,
+          "required": [],
+          "title": "runAsGroup",
+          "type": "integer"
+        },
+        "runAsNonRoot": {
+          "default": true,
+          "required": [],
+          "title": "runAsNonRoot",
+          "type": "boolean"
+        },
+        "runAsUser": {
+          "default": 10001,
+          "required": [],
+          "title": "runAsUser",
+          "type": "integer"
+        },
+        "seccompProfile": {
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "default": "RuntimeDefault",
+              "required": [],
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "seccompProfile",
+          "type": "object"
+        }
+      },
+      "required": [
+        "runAsNonRoot",
+        "runAsUser",
+        "runAsGroup",
+        "fsGroup",
+        "seccompProfile"
+      ],
       "title": "podSecurityContext",
       "type": "object"
     },
@@ -1289,9 +476,16 @@
       "title": "postgresql",
       "type": "object"
     },
+    "probeScheme": {
+      "default": "HTTP",
+      "description": "Scheme of Core's own health probes: HTTPS once a Core certificate is configured in Settings.",
+      "required": [],
+      "title": "probeScheme",
+      "type": "string"
+    },
     "proxyUrl": {
       "default": "",
-      "description": "yaml-language-server: $schema=values.schema.json\nthis should be a URL based on xguard-proxy.ingress.grpc.host",
+      "description": "this should be a URL based on xguard-proxy.ingress.grpc.host",
       "required": [],
       "title": "proxyUrl",
       "type": "string"
@@ -1305,22 +499,58 @@
     },
     "replicaCount": {
       "default": 1,
-      "description": "xguard-core container replica count",
+      "description": "Keep Core at one replica; other values are rejected.",
       "required": [],
       "title": "replicaCount",
       "type": "integer"
     },
     "resources": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core pod resource configuration",
       "required": [],
       "title": "resources",
       "type": "object"
     },
     "securityContext": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "description": "xguard-core container security context",
-      "required": [],
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "default": false,
+          "required": [],
+          "title": "allowPrivilegeEscalation",
+          "type": "boolean"
+        },
+        "capabilities": {
+          "additionalProperties": true,
+          "properties": {
+            "drop": {
+              "items": {
+                "type": "string"
+              },
+              "required": [],
+              "title": "drop",
+              "type": "array"
+            }
+          },
+          "required": [
+            "drop"
+          ],
+          "title": "capabilities",
+          "type": "object"
+        },
+        "readOnlyRootFilesystem": {
+          "default": true,
+          "required": [],
+          "title": "readOnlyRootFilesystem",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowPrivilegeEscalation",
+        "readOnlyRootFilesystem",
+        "capabilities"
+      ],
       "title": "securityContext",
       "type": "object"
     },
@@ -1332,7 +562,7 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "properties": {
                 "traefik.ingress.kubernetes.io/service.serversscheme": {
                   "default": "h2c",
@@ -1348,7 +578,7 @@
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -1379,13 +609,13 @@
           "additionalProperties": false,
           "properties": {
             "annotations": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "annotations",
               "type": "object"
             },
             "labels": {
-              "additionalProperties": false,
+              "additionalProperties": true,
               "required": [],
               "title": "labels",
               "type": "object"
@@ -1394,6 +624,13 @@
               "default": 80,
               "required": [],
               "title": "port",
+              "type": "integer"
+            },
+            "targetPort": {
+              "default": 8000,
+              "description": "Port Core listens on in the pod (XGUARD_HTTP_PORT); unprivileged, since Core runs as UID 10001.",
+              "required": [],
+              "title": "targetPort",
               "type": "integer"
             },
             "type": {
@@ -1407,6 +644,7 @@
             "annotations",
             "labels",
             "port",
+            "targetPort",
             "type"
           ],
           "title": "web",
@@ -1425,7 +663,7 @@
       "description": "xguard-core serviceaccount configuration",
       "properties": {
         "annotations": {
-          "additionalProperties": false,
+          "additionalProperties": true,
           "required": [],
           "title": "annotations",
           "type": "object"
@@ -1444,6 +682,30 @@
       "title": "serviceAccount",
       "type": "object"
     },
+    "setupToken": {
+      "additionalProperties": false,
+      "description": "One-time setup code for the first admin (XGUARD_SETUP_TOKEN, 16+ characters), read from a\nSecret. Empty existingSecret: Core prints a new code to its log at each start of the setup\nwizard (\"Initial setup code: ...\").",
+      "properties": {
+        "existingSecret": {
+          "default": "",
+          "required": [],
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "default": "setup-token",
+          "required": [],
+          "title": "key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "existingSecret",
+        "key"
+      ],
+      "title": "setupToken",
+      "type": "object"
+    },
     "tolerations": {
       "description": "xguard-core pod tolerations",
       "items": {
@@ -1452,11 +714,1094 @@
       "required": [],
       "title": "tolerations",
       "type": "array"
+    },
+    "trustedProxies": {
+      "default": "",
+      "description": "Reverse proxies (ingress controller) whose X-Forwarded-For Core believes: comma-separated IPs\nor CIDRs (XGUARD_TRUSTED_PROXIES). Empty: loopback only, so behind an ingress controller every\nuser would share the controller's address for rate limits and lockouts. Set the controller\npods' addresses or the pod CIDR.",
+      "required": [],
+      "title": "trustedProxies",
+      "type": "string"
+    },
+    "xguard-gateway": {
+      "additionalProperties": true,
+      "description": "\nsub-chart xguard-gateway\n",
+      "properties": {
+        "additionalEnvFromConfigMap": {
+          "default": "",
+          "description": "xguard-gateway pod additional ENV from configmap",
+          "required": [],
+          "title": "additionalEnvFromConfigMap",
+          "type": "string"
+        },
+        "adoptionToken": {
+          "additionalProperties": true,
+          "description": "Adoption token Secret (see autoAdoption above). Rendered with tpl.",
+          "properties": {
+            "existingSecret": {
+              "default": "{{ .Release.Name }}-xguard-adoption",
+              "required": [],
+              "title": "existingSecret",
+              "type": "string"
+            },
+            "key": {
+              "default": "gateway",
+              "required": [],
+              "title": "key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "existingSecret",
+            "key"
+          ],
+          "title": "adoptionToken",
+          "type": "object"
+        },
+        "affinity": {
+          "additionalProperties": true,
+          "description": "xguard-gateway pod affinity configuration",
+          "required": [],
+          "title": "affinity",
+          "type": "object"
+        },
+        "enabled": {
+          "default": false,
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "fullnameOverride": {
+          "default": "",
+          "description": "xguard-gateway full name override",
+          "required": [],
+          "title": "fullnameOverride",
+          "type": "string"
+        },
+        "healthCheck": {
+          "additionalProperties": true,
+          "description": "Optional health endpoint for monitoring (200 while connected to Core); the probes check the gRPC port.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "livenessProbe": {
+              "additionalProperties": true,
+              "properties": {
+                "failureThreshold": {
+                  "default": 3,
+                  "required": [],
+                  "title": "failureThreshold",
+                  "type": "integer"
+                },
+                "initialDelaySeconds": {
+                  "default": 30,
+                  "required": [],
+                  "title": "initialDelaySeconds",
+                  "type": "integer"
+                },
+                "periodSeconds": {
+                  "default": 10,
+                  "required": [],
+                  "title": "periodSeconds",
+                  "type": "integer"
+                },
+                "timeoutSeconds": {
+                  "default": 5,
+                  "required": [],
+                  "title": "timeoutSeconds",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "initialDelaySeconds",
+                "periodSeconds",
+                "timeoutSeconds",
+                "failureThreshold"
+              ],
+              "title": "livenessProbe",
+              "type": "object"
+            },
+            "port": {
+              "default": 35053,
+              "required": [],
+              "title": "port",
+              "type": "integer"
+            },
+            "readinessProbe": {
+              "additionalProperties": true,
+              "properties": {
+                "failureThreshold": {
+                  "default": 3,
+                  "required": [],
+                  "title": "failureThreshold",
+                  "type": "integer"
+                },
+                "initialDelaySeconds": {
+                  "default": 10,
+                  "required": [],
+                  "title": "initialDelaySeconds",
+                  "type": "integer"
+                },
+                "periodSeconds": {
+                  "default": 10,
+                  "required": [],
+                  "title": "periodSeconds",
+                  "type": "integer"
+                },
+                "timeoutSeconds": {
+                  "default": 5,
+                  "required": [],
+                  "title": "timeoutSeconds",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "initialDelaySeconds",
+                "periodSeconds",
+                "timeoutSeconds",
+                "failureThreshold"
+              ],
+              "title": "readinessProbe",
+              "type": "object"
+            }
+          },
+          "required": [
+            "enabled",
+            "port",
+            "livenessProbe",
+            "readinessProbe"
+          ],
+          "title": "healthCheck",
+          "type": "object"
+        },
+        "image": {
+          "additionalProperties": true,
+          "description": "xguard-gateway container image configuration",
+          "properties": {
+            "pullPolicy": {
+              "default": "IfNotPresent",
+              "required": [],
+              "title": "pullPolicy",
+              "type": "string"
+            },
+            "repository": {
+              "default": "ghcr.io/sajjad-alaa/xguard-gateway",
+              "required": [],
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "",
+              "required": [],
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "pullPolicy",
+            "repository",
+            "tag"
+          ],
+          "title": "image",
+          "type": "object"
+        },
+        "imagePullSecrets": {
+          "description": "xguard-gateway container image pull secrets",
+          "items": {
+            "required": []
+          },
+          "required": [],
+          "title": "imagePullSecrets",
+          "type": "array"
+        },
+        "logLevel": {
+          "default": "info",
+          "description": "Gateway log level",
+          "required": [],
+          "title": "logLevel",
+          "type": "string"
+        },
+        "masquerade": {
+          "default": false,
+          "description": "Masquerade VPN traffic leaving the pod (XGUARD_MASQUERADE)",
+          "required": [],
+          "title": "masquerade",
+          "type": "boolean"
+        },
+        "nameOverride": {
+          "default": "",
+          "description": "xguard-gateway name override",
+          "required": [],
+          "title": "nameOverride",
+          "type": "string"
+        },
+        "nodeSelector": {
+          "additionalProperties": true,
+          "description": "xguard-gateway node selector configuration",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "podAnnotations": {
+          "additionalProperties": true,
+          "description": "xguard-gateway pod annotations",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podLabels": {
+          "additionalProperties": true,
+          "description": "xguard-gateway pod labels",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "additionalProperties": true,
+          "description": "xguard-gateway pod security context (root in the container; IPv4 forwarding comes from the node)",
+          "properties": {
+            "seccompProfile": {
+              "additionalProperties": true,
+              "properties": {
+                "type": {
+                  "default": "RuntimeDefault",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "title": "seccompProfile",
+              "type": "object"
+            }
+          },
+          "required": [
+            "seccompProfile"
+          ],
+          "title": "podSecurityContext",
+          "type": "object"
+        },
+        "replicaCount": {
+          "default": 1,
+          "description": "xguard-gateway pod replica count",
+          "required": [],
+          "title": "replicaCount",
+          "type": "integer"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "description": "xguard-gateway pod resources",
+          "required": [],
+          "title": "resources",
+          "type": "object"
+        },
+        "securityContext": {
+          "additionalProperties": true,
+          "description": "xguard-gateway container security context: NET_ADMIN only, not privileged",
+          "properties": {
+            "allowPrivilegeEscalation": {
+              "default": false,
+              "required": [],
+              "title": "allowPrivilegeEscalation",
+              "type": "boolean"
+            },
+            "capabilities": {
+              "additionalProperties": true,
+              "properties": {
+                "add": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "required": [],
+                  "title": "add",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "add"
+              ],
+              "title": "capabilities",
+              "type": "object"
+            },
+            "privileged": {
+              "default": false,
+              "required": [],
+              "title": "privileged",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "allowPrivilegeEscalation",
+            "privileged",
+            "capabilities"
+          ],
+          "title": "securityContext",
+          "type": "object"
+        },
+        "service": {
+          "additionalProperties": true,
+          "description": "xguard-gateway service configuration",
+          "properties": {
+            "grpc": {
+              "additionalProperties": true,
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "traefik.ingress.kubernetes.io/service.serversscheme": {
+                      "default": "h2c",
+                      "required": [],
+                      "title": "traefik.ingress.kubernetes.io/service.serversscheme",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "traefik.ingress.kubernetes.io/service.serversscheme"
+                  ],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "port": {
+                  "default": 50066,
+                  "required": [],
+                  "title": "port",
+                  "type": "integer"
+                },
+                "type": {
+                  "default": "ClusterIP",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "annotations",
+                "labels",
+                "port",
+                "type"
+              ],
+              "title": "grpc",
+              "type": "object"
+            },
+            "wireguard": {
+              "additionalProperties": true,
+              "description": "WireGuard: use LoadBalancer or NodePort; targetPort is the location's port in Core",
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "port": {
+                  "default": 51820,
+                  "required": [],
+                  "title": "port",
+                  "type": "integer"
+                },
+                "targetPort": {
+                  "default": 51820,
+                  "required": [],
+                  "title": "targetPort",
+                  "type": "integer"
+                },
+                "type": {
+                  "default": "ClusterIP",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "annotations",
+                "labels",
+                "port",
+                "targetPort",
+                "type"
+              ],
+              "title": "wireguard",
+              "type": "object"
+            }
+          },
+          "required": [
+            "grpc",
+            "wireguard"
+          ],
+          "title": "service",
+          "type": "object"
+        },
+        "serviceAccount": {
+          "additionalProperties": true,
+          "description": "xguard-gateway serviceaccount configuration",
+          "properties": {
+            "annotations": {
+              "additionalProperties": true,
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "create": {
+              "default": true,
+              "required": [],
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "annotations",
+            "create"
+          ],
+          "title": "serviceAccount",
+          "type": "object"
+        },
+        "statsPeriod": {
+          "default": 30,
+          "description": "Defines how often (in seconds) should interface statistics be sent to XGuard server",
+          "required": [],
+          "title": "statsPeriod",
+          "type": "integer"
+        },
+        "tolerations": {
+          "description": "xguard-gateway pod tolerations",
+          "items": {
+            "required": []
+          },
+          "required": [],
+          "title": "tolerations",
+          "type": "array"
+        },
+        "userspace": {
+          "default": "false",
+          "description": "Use userspace WireGuard implementation, useful on systems without native WireGuard support. Set to true/false",
+          "required": [],
+          "title": "userspace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "userspace",
+        "statsPeriod",
+        "logLevel",
+        "masquerade",
+        "adoptionToken",
+        "fullnameOverride",
+        "nameOverride",
+        "image",
+        "imagePullSecrets",
+        "affinity",
+        "nodeSelector",
+        "tolerations",
+        "podAnnotations",
+        "podLabels",
+        "replicaCount",
+        "resources",
+        "podSecurityContext",
+        "securityContext",
+        "additionalEnvFromConfigMap",
+        "healthCheck",
+        "service",
+        "serviceAccount"
+      ],
+      "title": "xguard-gateway",
+      "type": "object"
+    },
+    "xguard-proxy": {
+      "additionalProperties": true,
+      "description": "\nsub-chart xguard-proxy\n",
+      "properties": {
+        "additionalEnvFromConfigMap": {
+          "default": "",
+          "description": "xguard-proxy additional ENV from configmap",
+          "required": [],
+          "title": "additionalEnvFromConfigMap",
+          "type": "string"
+        },
+        "adoptionToken": {
+          "additionalProperties": true,
+          "description": "Adoption token Secret (see autoAdoption above). Rendered with tpl.",
+          "properties": {
+            "existingSecret": {
+              "default": "{{ .Release.Name }}-xguard-adoption",
+              "required": [],
+              "title": "existingSecret",
+              "type": "string"
+            },
+            "key": {
+              "default": "edge",
+              "required": [],
+              "title": "key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "existingSecret",
+            "key"
+          ],
+          "title": "adoptionToken",
+          "type": "object"
+        },
+        "affinity": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod affinity",
+          "required": [],
+          "title": "affinity",
+          "type": "object"
+        },
+        "clientIpHeader": {
+          "default": "x-forwarded-for",
+          "required": [],
+          "title": "clientIpHeader",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "xguard-proxy is turned off by default. enable to allow use of the enrollment interface",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "fullnameOverride": {
+          "default": "",
+          "description": "xguard-proxy full name override",
+          "required": [],
+          "title": "fullnameOverride",
+          "type": "string"
+        },
+        "image": {
+          "additionalProperties": true,
+          "description": "xguard-proxy container image configuration",
+          "properties": {
+            "pullPolicy": {
+              "default": "IfNotPresent",
+              "required": [],
+              "title": "pullPolicy",
+              "type": "string"
+            },
+            "repository": {
+              "default": "ghcr.io/sajjad-alaa/xguard-proxy",
+              "required": [],
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "",
+              "required": [],
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "pullPolicy",
+            "repository",
+            "tag"
+          ],
+          "title": "image",
+          "type": "object"
+        },
+        "imagePullSecrets": {
+          "description": "xguard-proxy container image pull secrets configuration",
+          "items": {
+            "required": []
+          },
+          "required": [],
+          "title": "imagePullSecrets",
+          "type": "array"
+        },
+        "ingress": {
+          "additionalProperties": true,
+          "description": "xguard-proxy ingress configuration",
+          "properties": {
+            "grpc": {
+              "additionalProperties": true,
+              "description": "Edge's gRPC port is only for Core. Core in this release reaches it inside the cluster, so\nit is not exposed; the adoption handshake on it is not encrypted yet.",
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "className": {
+                  "default": "",
+                  "required": [],
+                  "title": "className",
+                  "type": "string"
+                },
+                "enabled": {
+                  "default": false,
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "host": {
+                  "default": "enrollment-grpc.local",
+                  "required": [],
+                  "title": "host",
+                  "type": "string"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "tls": {
+                  "default": false,
+                  "required": [],
+                  "title": "tls",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "annotations",
+                "className",
+                "enabled",
+                "host",
+                "labels",
+                "tls"
+              ],
+              "title": "grpc",
+              "type": "object"
+            },
+            "web": {
+              "additionalProperties": true,
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "className": {
+                  "default": "",
+                  "required": [],
+                  "title": "className",
+                  "type": "string"
+                },
+                "enabled": {
+                  "default": true,
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "host": {
+                  "default": "enrollment.local",
+                  "required": [],
+                  "title": "host",
+                  "type": "string"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "tls": {
+                  "default": false,
+                  "required": [],
+                  "title": "tls",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "annotations",
+                "className",
+                "enabled",
+                "host",
+                "labels",
+                "tls"
+              ],
+              "title": "web",
+              "type": "object"
+            }
+          },
+          "required": [
+            "grpc",
+            "web"
+          ],
+          "title": "ingress",
+          "type": "object"
+        },
+        "logLevel": {
+          "default": "info",
+          "required": [],
+          "title": "logLevel",
+          "type": "string"
+        },
+        "nameOverride": {
+          "default": "",
+          "description": "xguard-proxy name override",
+          "required": [],
+          "title": "nameOverride",
+          "type": "string"
+        },
+        "nodeSelector": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod node selection",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "persistence": {
+          "additionalProperties": true,
+          "description": "xguard-proxy persistent storage (certificates, adoption token)",
+          "properties": {
+            "size": {
+              "default": "32Mi",
+              "required": [],
+              "title": "size",
+              "type": "string"
+            },
+            "storageClassName": {
+              "default": "",
+              "required": [],
+              "title": "storageClassName",
+              "type": "string"
+            }
+          },
+          "required": [
+            "size",
+            "storageClassName"
+          ],
+          "title": "persistence",
+          "type": "object"
+        },
+        "podAnnotations": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod annotations",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podLabels": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod labels",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod security context (UID/GID 10001; the sysctl lets it bind 80 and 443)",
+          "properties": {
+            "fsGroup": {
+              "default": 10001,
+              "required": [],
+              "title": "fsGroup",
+              "type": "integer"
+            },
+            "runAsGroup": {
+              "default": 10001,
+              "required": [],
+              "title": "runAsGroup",
+              "type": "integer"
+            },
+            "runAsNonRoot": {
+              "default": true,
+              "required": [],
+              "title": "runAsNonRoot",
+              "type": "boolean"
+            },
+            "runAsUser": {
+              "default": 10001,
+              "required": [],
+              "title": "runAsUser",
+              "type": "integer"
+            },
+            "seccompProfile": {
+              "additionalProperties": true,
+              "properties": {
+                "type": {
+                  "default": "RuntimeDefault",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "title": "seccompProfile",
+              "type": "object"
+            },
+            "sysctls": {
+              "items": {
+                "type": "object"
+              },
+              "required": [],
+              "title": "sysctls",
+              "type": "array"
+            }
+          },
+          "required": [
+            "runAsNonRoot",
+            "runAsUser",
+            "runAsGroup",
+            "fsGroup",
+            "seccompProfile",
+            "sysctls"
+          ],
+          "title": "podSecurityContext",
+          "type": "object"
+        },
+        "publicUrl": {
+          "default": "http://enrollment.local",
+          "description": "this should be a URL based on xguard-proxy.ingress.web.host",
+          "required": [],
+          "title": "publicUrl",
+          "type": "string"
+        },
+        "replicaCount": {
+          "default": 1,
+          "description": "xguard-proxy container replica count",
+          "required": [],
+          "title": "replicaCount",
+          "type": "integer"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "description": "xguard-proxy pod resource configuration",
+          "required": [],
+          "title": "resources",
+          "type": "object"
+        },
+        "securityContext": {
+          "additionalProperties": true,
+          "description": "xguard-proxy container security context",
+          "properties": {
+            "allowPrivilegeEscalation": {
+              "default": false,
+              "required": [],
+              "title": "allowPrivilegeEscalation",
+              "type": "boolean"
+            },
+            "capabilities": {
+              "additionalProperties": true,
+              "properties": {
+                "drop": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "required": [],
+                  "title": "drop",
+                  "type": "array"
+                }
+              },
+              "required": [
+                "drop"
+              ],
+              "title": "capabilities",
+              "type": "object"
+            },
+            "readOnlyRootFilesystem": {
+              "default": true,
+              "required": [],
+              "title": "readOnlyRootFilesystem",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "allowPrivilegeEscalation",
+            "readOnlyRootFilesystem",
+            "capabilities"
+          ],
+          "title": "securityContext",
+          "type": "object"
+        },
+        "service": {
+          "additionalProperties": true,
+          "description": "xguard-proxy service configuration",
+          "properties": {
+            "grpc": {
+              "additionalProperties": true,
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "traefik.ingress.kubernetes.io/service.serversscheme": {
+                      "default": "h2c",
+                      "required": [],
+                      "title": "traefik.ingress.kubernetes.io/service.serversscheme",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "traefik.ingress.kubernetes.io/service.serversscheme"
+                  ],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "port": {
+                  "default": 50051,
+                  "required": [],
+                  "title": "port",
+                  "type": "integer"
+                },
+                "type": {
+                  "default": "ClusterIP",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "annotations",
+                "labels",
+                "port",
+                "type"
+              ],
+              "title": "grpc",
+              "type": "object"
+            },
+            "web": {
+              "additionalProperties": true,
+              "properties": {
+                "annotations": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "annotations",
+                  "type": "object"
+                },
+                "labels": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "labels",
+                  "type": "object"
+                },
+                "port": {
+                  "default": 8080,
+                  "required": [],
+                  "title": "port",
+                  "type": "integer"
+                },
+                "type": {
+                  "default": "ClusterIP",
+                  "required": [],
+                  "title": "type",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "annotations",
+                "labels",
+                "port",
+                "type"
+              ],
+              "title": "web",
+              "type": "object"
+            }
+          },
+          "required": [
+            "grpc",
+            "web"
+          ],
+          "title": "service",
+          "type": "object"
+        },
+        "serviceAccount": {
+          "additionalProperties": true,
+          "description": "xguard-proxy service account configuration",
+          "properties": {
+            "annotations": {
+              "additionalProperties": true,
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "create": {
+              "default": true,
+              "required": [],
+              "title": "create",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "annotations",
+            "create"
+          ],
+          "title": "serviceAccount",
+          "type": "object"
+        },
+        "tolerations": {
+          "description": "xguard-proxy pod tolerations",
+          "items": {
+            "required": []
+          },
+          "required": [],
+          "title": "tolerations",
+          "type": "array"
+        },
+        "trustedProxies": {
+          "default": "",
+          "description": "Ingress controller addresses or pod CIDR whose X-Forwarded-For Edge believes.",
+          "required": [],
+          "title": "trustedProxies",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "publicUrl",
+        "adoptionToken",
+        "trustedProxies",
+        "clientIpHeader",
+        "logLevel",
+        "fullnameOverride",
+        "nameOverride",
+        "image",
+        "imagePullSecrets",
+        "ingress",
+        "affinity",
+        "nodeSelector",
+        "tolerations",
+        "podAnnotations",
+        "podLabels",
+        "podSecurityContext",
+        "securityContext",
+        "replicaCount",
+        "resources",
+        "persistence",
+        "service",
+        "serviceAccount",
+        "additionalEnvFromConfigMap"
+      ],
+      "title": "xguard-proxy",
+      "type": "object"
     }
   },
   "required": [
     "proxyUrl",
     "publicUrl",
+    "logLevel",
+    "trustedProxies",
+    "setupToken",
+    "autoAdoption",
+    "androidAttestationSigningCertSha256",
+    "probeScheme",
     "autoscaling",
     "cookie",
     "fullnameOverride",

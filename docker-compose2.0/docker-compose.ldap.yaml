@@ -1,6 +1,10 @@
+# Development and test scenario only: fixed passwords and adoption tokens, plain HTTP.
+# For a real installation use docker-compose.yaml with a generated .env (see README).
+# Image tags: XGUARD_CORE_TAG, XGUARD_PROXY_TAG, XGUARD_GATEWAY_TAG (default 2).
+
 services:
   core:
-    image: ghcr.io/sajjad-alaa/xguard-core:2
+    image: ghcr.io/sajjad-alaa/xguard-core:${XGUARD_CORE_TAG:-2}
     environment:
       XGUARD_COOKIE_INSECURE: "true"
       XGUARD_DB_HOST: db
@@ -9,7 +13,9 @@ services:
       XGUARD_DB_PASSWORD: xguard
       XGUARD_DB_NAME: xguard
       XGUARD_ADOPT_EDGE: "edge1:50051"
+      XGUARD_ADOPT_EDGE_TOKEN: xguard-test-edge-token-not-for-production
       XGUARD_ADOPT_GATEWAY: "gateway1:50066"
+      XGUARD_ADOPT_GATEWAY_TOKEN: xguard-test-gateway-token-not-for-production
     depends_on:
       - db
       - gateway1
@@ -18,25 +24,31 @@ services:
       - "8000:8000"
 
   edge1:
-    image: ghcr.io/sajjad-alaa/xguard-proxy:2
+    image: ghcr.io/sajjad-alaa/xguard-proxy:${XGUARD_PROXY_TAG:-2}
+    environment:
+      XGUARD_PROXY_ADOPTION_TOKEN: xguard-test-edge-token-not-for-production
+    # Edge runs unprivileged and binds 80/443.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     volumes:
-      - ./.volumes/certs2.0/edge1:/etc/xguard/certs
+      - edge1-certs:/etc/xguard/certs
     ports:
       - "8080:8080"
       - "80:80"
       - "443:443"
 
   gateway1:
-    image: ghcr.io/sajjad-alaa/xguard-gateway:2
+    image: ghcr.io/sajjad-alaa/xguard-gateway:${XGUARD_GATEWAY_TAG:-2}
     cap_add:
       - NET_ADMIN
     volumes:
-      - ./.volumes/certs2.0/gateway1:/etc/xguard/certs
+      - gateway1-certs:/etc/xguard/certs
     ports:
       - "51820:51820/udp"
     environment:
       XGUARD_STATS_PERIOD: 10
       HEALTH_PORT: 55003
+      XGUARD_GATEWAY_ADOPTION_TOKEN: xguard-test-gateway-token-not-for-production
 
   db:
     image: postgres:18-alpine
@@ -45,7 +57,7 @@ services:
       POSTGRES_USER: xguard
       POSTGRES_PASSWORD: xguard
     volumes:
-      - ./.volumes/db2.0:/var/lib/postgresql
+      - db:/var/lib/postgresql
 
   mailpit:
     image: axllent/mailpit:latest
@@ -79,3 +91,8 @@ services:
       PHPLDAPADMIN_HTTPS: "false"
     ports:
       - "8081:80"
+
+volumes:
+  edge1-certs:
+  gateway1-certs:
+  db:
